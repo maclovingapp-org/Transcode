@@ -1,0 +1,881 @@
+{
+  "formatVersion" : 1,
+  "presets" : [
+    {
+      "group" : "appleDevices",
+      "icon" : "iphone",
+      "id" : "iphone",
+      "isBuiltIn" : true,
+      "name" : "iPhone",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 192,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "stereo",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : true,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "mp4",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "heic",
+          "frameTime" : 0,
+          "quality" : 0.8,
+          "stripMetadata" : false
+        },
+        "kind" : "video",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "hevc",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 60,
+            "mode" : "peak"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.62
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 2160,
+            "mode" : "fit",
+            "width" : 3840
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "HEVC up to 4K, keeps HDR, AAC stereo."
+    },
+    {
+      "group" : "appleDevices",
+      "icon" : "ipad",
+      "id" : "ipad",
+      "isBuiltIn" : true,
+      "name" : "iPad",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 192,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "source",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : true,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "mp4",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "heic",
+          "frameTime" : 0,
+          "quality" : 0.8,
+          "stripMetadata" : false
+        },
+        "kind" : "video",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "hevc",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "source"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.64
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 2160,
+            "mode" : "fit",
+            "width" : 3840
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "HEVC up to 4K with surround audio kept."
+    },
+    {
+      "group" : "appleDevices",
+      "icon" : "appletv",
+      "id" : "appletv-4k",
+      "isBuiltIn" : true,
+      "name" : "Apple TV 4K",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 384,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "source",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : true,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "m4v",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "heic",
+          "frameTime" : 0,
+          "quality" : 0.8,
+          "stripMetadata" : false
+        },
+        "kind" : "video",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "hevc",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "source"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.7
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 2160,
+            "mode" : "fit",
+            "width" : 3840
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "HEVC 4K with HDR pass-through and 5.1 audio."
+    },
+    {
+      "group" : "appleDevices",
+      "icon" : "applewatch",
+      "id" : "apple-watch",
+      "isBuiltIn" : true,
+      "name" : "Apple Watch",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 96,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "stereo",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : false,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "mp4",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "heic",
+          "frameTime" : 0,
+          "quality" : 0.8,
+          "stripMetadata" : false
+        },
+        "kind" : "video",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "h264",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "peak"
+          },
+          "hdr" : "toneMapSDR",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.55
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 480,
+            "mode" : "fit",
+            "width" : 640
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "Small H.264 for watchOS: 480p, 30 fps."
+    },
+    {
+      "group" : "appleDevices",
+      "icon" : "macbook",
+      "id" : "mac-prores",
+      "isBuiltIn" : true,
+      "name" : "Mac (ProRes 422 for editing)",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 192,
+          "codec" : "pcm24",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "source",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : false,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "mov",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "heic",
+          "frameTime" : 0,
+          "quality" : 0.8,
+          "stripMetadata" : false
+        },
+        "kind" : "video",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "prores422",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "source"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.65
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 1080,
+            "mode" : "source",
+            "width" : 1920
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "Edit-friendly ProRes 422 in a MOV."
+    },
+    {
+      "group" : "appleDevices",
+      "icon" : "visionpro",
+      "id" : "vision-pro",
+      "isBuiltIn" : true,
+      "name" : "Apple Vision Pro",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 192,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "source",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : true,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "mov",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "heic",
+          "frameTime" : 0,
+          "quality" : 0.8,
+          "stripMetadata" : false
+        },
+        "kind" : "video",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "hevc",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "source"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.78
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 2160,
+            "mode" : "fit",
+            "width" : 3840
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "HEVC 4K at high quality; spatial video is kept when present."
+    }
+  ]
+}

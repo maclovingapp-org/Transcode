@@ -1,0 +1,1466 @@
+{
+  "formatVersion" : 1,
+  "presets" : [
+    {
+      "group" : "images",
+      "icon" : "photo",
+      "id" : "heic",
+      "isBuiltIn" : true,
+      "name" : "HEIC",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 192,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "source",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : false,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "heic",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "heic",
+          "frameTime" : 0,
+          "quality" : 0.8,
+          "stripMetadata" : false
+        },
+        "kind" : "image",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "hevc",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "source"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.65
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 1080,
+            "mode" : "source",
+            "width" : 1920
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "Half the size of JPEG at the same quality."
+    },
+    {
+      "group" : "images",
+      "icon" : "photo.fill",
+      "id" : "jpeg",
+      "isBuiltIn" : true,
+      "name" : "JPEG",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 192,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "source",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : false,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "jpeg",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "jpeg",
+          "frameTime" : 0,
+          "quality" : 0.85,
+          "stripMetadata" : false
+        },
+        "kind" : "image",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "hevc",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "source"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.65
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 1080,
+            "mode" : "source",
+            "width" : 1920
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "Universal photos."
+    },
+    {
+      "group" : "images",
+      "icon" : "photo.on.rectangle",
+      "id" : "png",
+      "isBuiltIn" : true,
+      "name" : "PNG",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 192,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "source",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : false,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "png",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "png",
+          "frameTime" : 0,
+          "quality" : 0.8,
+          "stripMetadata" : false
+        },
+        "kind" : "image",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "hevc",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "source"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.65
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 1080,
+            "mode" : "source",
+            "width" : 1920
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "Lossless, with transparency."
+    },
+    {
+      "group" : "images",
+      "icon" : "doc.richtext",
+      "id" : "tiff",
+      "isBuiltIn" : true,
+      "name" : "TIFF",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 192,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "source",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : false,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "tiff",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "tiff",
+          "frameTime" : 0,
+          "quality" : 0.8,
+          "stripMetadata" : false
+        },
+        "kind" : "image",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "hevc",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "source"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.65
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 1080,
+            "mode" : "source",
+            "width" : 1920
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "Lossless, for print and archiving."
+    },
+    {
+      "group" : "images",
+      "icon" : "globe",
+      "id" : "webp",
+      "isBuiltIn" : true,
+      "name" : "WebP",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 192,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "source",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : false,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "webp",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "webp",
+          "frameTime" : 0,
+          "quality" : 0.8,
+          "stripMetadata" : false
+        },
+        "kind" : "image",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "hevc",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "source"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.65
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 1080,
+            "mode" : "source",
+            "width" : 1920
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "Web images (only if this Mac can write WebP)."
+    },
+    {
+      "group" : "images",
+      "icon" : "photo.badge.checkmark",
+      "id" : "avif",
+      "isBuiltIn" : true,
+      "name" : "AVIF",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 192,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "source",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : false,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "avif",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "avif",
+          "frameTime" : 0,
+          "quality" : 0.7,
+          "stripMetadata" : false
+        },
+        "kind" : "image",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "hevc",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "source"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.65
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 1080,
+            "mode" : "source",
+            "width" : 1920
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "Next-generation web images."
+    },
+    {
+      "group" : "images",
+      "icon" : "photo.artframe",
+      "id" : "gif-still",
+      "isBuiltIn" : true,
+      "name" : "GIF",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 192,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "source",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : false,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "gif",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "gif",
+          "frameTime" : 0,
+          "quality" : 0.8,
+          "stripMetadata" : false
+        },
+        "kind" : "image",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "hevc",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "source"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.65
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 1080,
+            "mode" : "source",
+            "width" : 1920
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "For old software that needs GIF."
+    },
+    {
+      "group" : "images",
+      "icon" : "doc.on.doc",
+      "id" : "pdf",
+      "isBuiltIn" : true,
+      "name" : "PDF (stitch images)",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 192,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "source",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : false,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "pdf",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "heic",
+          "frameTime" : 0,
+          "quality" : 0.8,
+          "stripMetadata" : false
+        },
+        "kind" : "pdf",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "hevc",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "source"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.65
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 1080,
+            "mode" : "source",
+            "width" : 1920
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "Combines the selected images into one PDF, one per page."
+    },
+    {
+      "group" : "images",
+      "icon" : "arrow.down.left.and.arrow.up.right",
+      "id" : "jpeg-web-2048",
+      "isBuiltIn" : true,
+      "name" : "JPEG for web (2048 px)",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 192,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "source",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : false,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "jpeg",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "jpeg",
+          "frameTime" : 0,
+          "maxPixelSize" : 2048,
+          "quality" : 0.8,
+          "stripMetadata" : true
+        },
+        "kind" : "image",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "hevc",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "source"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.65
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 1080,
+            "mode" : "source",
+            "width" : 1920
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "Resized to 2048 px on the long edge, metadata removed."
+    },
+    {
+      "group" : "images",
+      "icon" : "livephoto",
+      "id" : "live-still",
+      "isBuiltIn" : true,
+      "name" : "Live Photo → still (HEIC)",
+      "requirements" : [
+
+      ],
+      "settings" : {
+        "allowSoftwareEncoder" : false,
+        "animation" : {
+          "format" : "gif",
+          "fps" : 12,
+          "loopForever" : true,
+          "maxWidth" : 640,
+          "quality" : 0.8
+        },
+        "audio" : {
+          "bitrateKbps" : 192,
+          "codec" : "aac",
+          "gainDB" : 0,
+          "isolateVoice" : false,
+          "mixdown" : "source",
+          "mode" : "encode",
+          "normalization" : "none",
+          "passthroughWhenCompatible" : false,
+          "selectedTracks" : [
+
+          ],
+          "tracks" : "all"
+        },
+        "contactSheet" : {
+          "columns" : 4,
+          "format" : "jpeg",
+          "quality" : 0.85,
+          "rows" : 4,
+          "showHeader" : true,
+          "showTimestamps" : true,
+          "width" : 1600
+        },
+        "container" : "heic",
+        "edit" : {
+          "fadeIn" : 0,
+          "fadeOut" : 0,
+          "smoothSlowMotion" : true,
+          "speed" : 1
+        },
+        "enhance" : {
+          "frameRateBoost" : 0,
+          "upscale" : 1
+        },
+        "filters" : {
+          "deinterlace" : "auto",
+          "denoise" : "off",
+          "grayscale" : false,
+          "sharpen" : "off"
+        },
+        "image" : {
+          "format" : "heic",
+          "frameTime" : 0,
+          "quality" : 0.85,
+          "stripMetadata" : false
+        },
+        "kind" : "image",
+        "options" : {
+          "fastStart" : true,
+          "preserveChapters" : true,
+          "preserveMetadata" : true
+        },
+        "picture" : {
+          "crop" : {
+            "bottom" : 0,
+            "left" : 0,
+            "mode" : "none",
+            "right" : 0,
+            "top" : 0
+          },
+          "flipHorizontal" : false,
+          "flipVertical" : false,
+          "rotation" : 0,
+          "scaler" : "lanczos"
+        },
+        "smartBitDepth" : false,
+        "sourceBitrateFactor" : 0,
+        "split" : {
+          "megabytes" : 25,
+          "minutes" : 10,
+          "mode" : "off"
+        },
+        "subtitles" : {
+          "burnInTrack" : 0,
+          "mode" : "soft",
+          "style" : {
+            "backgroundBox" : false,
+            "bottomMargin" : 0.06,
+            "fontName" : "Helvetica Neue",
+            "outlineWidth" : 0.08,
+            "position" : "bottom",
+            "relativeSize" : 0.055,
+            "textColorHex" : "#FFFFFF"
+          }
+        },
+        "video" : {
+          "allIntra" : false,
+          "allowFrameReordering" : true,
+          "bitDepth" : "auto",
+          "chroma" : "yuv420",
+          "codec" : "hevc",
+          "colorSpace" : "source",
+          "entropy" : "auto",
+          "frameRate" : {
+            "fps" : 30,
+            "mode" : "source"
+          },
+          "hdr" : "preserve",
+          "keyframeInterval" : 2,
+          "keyframesAtChapters" : true,
+          "mode" : "encode",
+          "prioritizeSpeed" : false,
+          "profile" : "auto",
+          "rate" : {
+            "bitrateKbps" : 8000,
+            "mode" : "quality",
+            "peakMultiplier" : 1.5,
+            "quality" : 0.65
+          },
+          "resolution" : {
+            "allowUpscale" : false,
+            "factor" : 1,
+            "fill" : "letterbox",
+            "height" : 1080,
+            "mode" : "source",
+            "width" : 1920
+          }
+        },
+        "watermark" : {
+          "kind" : "none",
+          "opacity" : 0.8,
+          "position" : "bottomRight",
+          "size" : 0.18,
+          "text" : ""
+        }
+      },
+      "summary" : "Keeps the still of a Live Photo; drop the .mov with a video preset for the motion."
+    }
+  ]
+}

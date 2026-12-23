@@ -1,0 +1,164 @@
+name: Transcode
+options:
+  bundleIdPrefix: com.macloving
+  deploymentTarget:
+    macOS: "26.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+  groupSortPosition: top
+  defaultConfig: Debug
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+settings:
+  base:
+    ARCHS: arm64
+    EXCLUDED_ARCHS: x86_64
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    # Automatic signing with the Apple Development certificate, so every build keeps the same code identity
+    # (macOS remembers permissions across rebuilds). Macloving releases re-sign
+    # with Developer ID. Hardened runtime works because Sparkle is re-signed by the same team.
+    ENABLE_HARDENED_RUNTIME: YES
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "Apple Development"
+    DEVELOPMENT_TEAM: ""
+    DEAD_CODE_STRIPPING: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    STRING_CATALOG_GENERATE_SYMBOLS: NO
+  configs:
+    Debug:
+      ONLY_ACTIVE_ARCH: YES
+    Release:
+      ONLY_ACTIVE_ARCH: NO
+      # No get-task-allow in shipping builds.
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+      SWIFT_COMPILATION_MODE: wholemodule
+
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.9.0
+  MaclovingKit:
+    url: https://github.com/maclovingapp-org/macloving-kit
+    from: 1.0.0
+  TranscodeCore:
+    path: TranscodeCore
+
+targets:
+  Transcode:
+    type: application
+    platform: macOS
+    sources:
+      - path: Transcode
+        excludes:
+          - "Info.plist"
+          - "Transcode.entitlements"
+          - "Resources/Presets"
+      - path: Transcode/Resources/Presets
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: TranscodeCore
+        product: TranscodeCore
+      - package: Sparkle
+        product: Sparkle
+      - package: MaclovingKit
+        product: MaclovingAbout
+      - package: MaclovingKit
+        product: MaclovingOnboarding
+      - target: TranscodeQuickAction
+        embed: true
+        codeSign: true
+    settings:
+      base:
+        PRODUCT_NAME: Transcode
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.transcode
+        INFOPLIST_FILE: Transcode/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Transcode/Transcode.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT: YES
+        ENABLE_APP_SANDBOX: YES
+        ENABLE_PREVIEWS: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+    postBuildScripts:
+      - name: Thin frameworks to arm64
+        script: "\"$SRCROOT/Scripts/thin_frameworks.sh\""
+        basedOnDependencyAnalysis: false
+      - name: Stamp build number
+        script: "\"$SRCROOT/Scripts/stamp_build_number.sh\""
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - "$(DERIVED_FILE_DIR)/build-number.stamp"
+
+  TranscodeQuickAction:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: TranscodeQuickAction
+        excludes:
+          - "Info.plist"
+          - "TranscodeQuickAction.entitlements"
+    settings:
+      base:
+        PRODUCT_NAME: TranscodeQuickAction
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.transcode.quickaction
+        INFOPLIST_FILE: TranscodeQuickAction/Info.plist
+        CODE_SIGN_ENTITLEMENTS: TranscodeQuickAction/TranscodeQuickAction.entitlements
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        ENABLE_APP_SANDBOX: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks"
+
+  TranscodeTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [TranscodeTests]
+    dependencies:
+      - target: Transcode
+      - package: TranscodeCore
+        product: TranscodeCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.transcode.tests
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Transcode.app/Contents/MacOS/Transcode"
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+
+  TranscodeUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [TranscodeUITests]
+    dependencies:
+      - target: Transcode
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macloving.transcode.uitests
+        TEST_TARGET_NAME: Transcode
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Transcode:
+    build:
+      targets:
+        Transcode: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - name: TranscodeTests
+        - name: TranscodeUITests
+        - package: TranscodeCore/TranscodeCoreTests
+    archive:
+      config: Release
+    profile:
+      config: Release

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- App Sandbox: Transcode can only touch what the user hands it. -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+
+	<!-- Read and write the files and folders the user drops, opens, or picks as an output folder. -->
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+
+	<!-- Security-scoped bookmarks so a chosen output folder (and queued files) survive relaunch. -->
+	<key>com.apple.security.files.bookmarks.app-scope</key>
+	<true/>
+
+	<!-- Outgoing HTTPS for Sparkle update checks only. Nothing else in Transcode uses the network. -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+
+	<!-- Required by Sparkle 2 in sandboxed apps: lets the app reach Sparkle's bundled installer
+	     XPC services (-spks / -spki) to install an update. Shows no prompt and grants no user data. -->
+	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spks</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spki</string>
+	</array>
+</dict>
+</plist>

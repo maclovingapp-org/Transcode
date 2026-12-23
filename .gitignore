@@ -1,0 +1,15 @@
+.DS_Store
+build/
+DerivedData/
+.build/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+TranscodeCore/.swiftpm/
+Releases/*.dmg
+Releases/*.zip
+Releases/*.delta
+.local-build-counter
+Screenshots/*.tmp
+Releases/old_updates/
+.claude/worktrees/
+graphify-out/

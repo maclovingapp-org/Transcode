@@ -1,0 +1,14 @@
+{
+  "fill" : { "solid" : "display-p3:0.20,0.20,0.21,1.00000" },
+  "groups" : [
+    {
+      "name" : "art",
+      "layers" : [ { "glass" : true, "image-name" : "art.png", "name" : "art" } ],
+      "lighting" : "individual",
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "specular" : true,
+      "translucency" : { "enabled" : false, "value" : 0 }
+    }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}

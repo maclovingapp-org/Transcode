@@ -1,0 +1,6 @@
+// Sparkle update feed + EdDSA public key.
+// Macloving's feed for the slug in macloving.json (see Docs/RELEASING.md).
+// "$()" keeps xcconfig from treating the double slash as a comment.
+TRANSCODE_FEED_URL = https:/$()/macloving.app/api/v1/apps/transcode/appcast.xml
+// Public half of the key created by Sparkle's generate_keys. The private key lives only in your login keychain.
+TRANSCODE_SPARKLE_PUBLIC_KEY = MBqaFAzXHN5aURPMmYEcG5Lz0D8GaBvqbK+9dCLDgfE=
