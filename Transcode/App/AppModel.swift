@@ -23,19 +23,32 @@ final class AppModel {
     var unsupportedItem: JobItem?
     var compareItem: JobItem?
     var showPreview = false
-    /// The FORMAT sheet (every preset, quality or size limit) over the deck.
+    /// The format sheet: every preset, and whether to aim for quality or a size limit.
     var showFormatSheet = false
-    /// The SAVE TO menu over the deck.
-    var showSaveTo = false
     var sidebarSelection: SidebarItem = .queue
     var isDropTargeted = false
-    /// The deck alert showing in the main window or Settings (replaces every system alert).
-    var deckAlert: DeckAlert?
+    /// Which tab the side panel shows on the Queue screen.
+    var inspectorTab: InspectorTab = .details
+    /// A question or notice for the main window (or Settings), shown as a standard alert.
+    var alert: AppAlert?
 
     enum SidebarItem: String, Hashable, CaseIterable {
-        case queue, completed, presets, library
+        case queue, completed, presets
     }
 
+    enum InspectorTab: String, Hashable, CaseIterable {
+        case details, edit
+    }
+
+    /// Shows the side panel on the Edit tab for the selected file.
+    func editSelectedFile() {
+        sidebarSelection = .queue
+        inspectorTab = .edit
+        settings.inspectorVisible = true
+    }
+
+    /// Hosting the unit tests: no windows, menu bar item, services or saved queue.
+    static let isUnitTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     static let isUITesting = ProcessInfo.processInfo.arguments.contains("-uiTesting")
 
     init() {
@@ -55,7 +68,7 @@ final class AppModel {
         #else
         let skipRestore = false
         #endif
-        if !Self.isUITesting && !skipRestore { queue.restore() }
+        if !Self.isUITesting && !Self.isUnitTesting && !skipRestore { queue.restore() }
         // Rewrapped MKV/WebM copies not used for a few days.
         Task.detached(priority: .background) { ForeignMedia.pruneCache() }
         loadCapabilities()
@@ -113,7 +126,7 @@ final class AppModel {
         let visible: [JobItem] = switch sidebarSelection {
         case .queue: queue.items
         case .completed: queue.finishedItems
-        case .presets, .library: []
+        case .presets: []
         }
         if let selected = visible.first(where: { queue.selection.contains($0.id) }) { return selected }
         return visible.count == 1 ? visible.first : nil

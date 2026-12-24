@@ -24,7 +24,7 @@ enum SnapshotTour {
                 logWindows("t+\(i + 1)s shared=\(NSApplication.shared.windows.count) ordered=\(NSApplication.shared.orderedWindows.count)")
             }
 
-            for dark in [false] {
+            for dark in [true] {
                 let tag = dark ? "dark" : "light"
                 NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
                 model.queue.remove(Set(model.queue.items.map(\.id)))
@@ -79,7 +79,7 @@ enum SnapshotTour {
                     }
                 }
 
-                for section in [AppModel.SidebarItem.completed, .presets, .library] {
+                for section in [AppModel.SidebarItem.completed, .presets] {
                     model.sidebarSelection = section
                     await pause(1.5)
                     capture("08-\(section.rawValue)-\(tag)")
@@ -97,9 +97,8 @@ enum SnapshotTour {
                 await pause(0.6)
             }
 
-            NSApp.appearance = nil
             TranscodeOnboarding.writeSnapshots(to: outputDir.appendingPathComponent("onboarding"), model: model)
-            for dark in [false] {
+            for dark in [true] {
                 render(SettingsView(), size: SettingsView.size, name: "12-settings-\(dark ? "dark" : "light")",
                        model: model, dark: dark)
             }

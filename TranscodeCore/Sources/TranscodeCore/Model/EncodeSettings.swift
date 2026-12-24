@@ -486,7 +486,7 @@ public struct TargetSize: Codable, Sendable, Hashable {
         self.useWholeBudget = useWholeBudget
     }
 
-    public static func megabytes(_ mb: Double) -> TargetSize { TargetSize(bytes: Int64(mb * 1_000_000)) }
+    public static func megabytes(_ mb: Double) -> TargetSize { TargetSize(bytes: Int64(min(max(0, mb), 1e9) * 1_000_000)) }
 }
 
 /// The full, serialisable description of how to produce an output.
@@ -544,6 +544,37 @@ public struct EncodeSettings: Codable, Sendable, Hashable {
         watermark = try c.decodeIfPresent(WatermarkSettings.self, forKey: .watermark) ?? d.watermark
         split = try c.decodeIfPresent(SplitSettings.self, forKey: .split) ?? d.split
         contactSheet = try c.decodeIfPresent(ContactSheetSettings.self, forKey: .contactSheet) ?? d.contactSheet
+        limitToSaneValues()
+    }
+
+    /// Preset files can come from anywhere. Numbers no video has would crash the integer maths further on, so they're
+    /// brought back into range on load. Everything the app itself can set is inside these ranges.
+    private mutating func limitToSaneValues() {
+        func limit<T: Comparable>(_ v: inout T, _ r: ClosedRange<T>) { v = min(max(v, r.lowerBound), r.upperBound) }
+        limit(&video.rate.bitrateKbps, 0...10_000_000)
+        limit(&video.rate.peakMultiplier, 0...1000)
+        limit(&video.resolution.width, 2...65536)
+        limit(&video.resolution.height, 2...65536)
+        limit(&video.resolution.factor, 0.001...100)
+        limit(&video.frameRate.fps, 0.1...1000)
+        limit(&video.keyframeInterval, 0...86400)
+        limit(&audio.bitrateKbps, 0...100_000)
+        limit(&audio.gainDB, -200...200)
+        if var rate = audio.sampleRate { limit(&rate, 1...1_536_000); audio.sampleRate = rate }
+        for side in [\CropSettings.top, \.bottom, \.left, \.right] { limit(&picture.crop[keyPath: side], 0...65536) }
+        limit(&picture.rotation, -360...360)
+        limit(&animation.fps, 0.1...1000)
+        limit(&animation.maxWidth, 1...65536)
+        if var side = image.maxPixelSize { limit(&side, 1...1_000_000); image.maxPixelSize = side }
+        limit(&image.frameTime, 0...1e9)
+        limit(&edit.fadeIn, 0...1e6)
+        limit(&edit.fadeOut, 0...1e6)
+        limit(&enhance.frameRateBoost, 0...1000)
+        limit(&enhance.upscale, 1...4)
+        limit(&split.minutes, 0.01...1e6)
+        limit(&split.megabytes, 0.01...1e9)
+        limit(&sourceBitrateFactor, 0...100)
+        if var bytes = targetSize?.bytes { limit(&bytes, 0...1_000_000_000_000_000); targetSize?.bytes = bytes }
     }
 
     public init(kind: OutputKind, container: ContainerFormat) {

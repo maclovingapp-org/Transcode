@@ -170,7 +170,7 @@ struct NamingTests {
         let dir = TestEnv.outputFolder()
         let final = dir.appendingPathComponent("a.mp4")
         let partial = AtomicOutput.partialURL(for: final)
-        #expect(partial.lastPathComponent == ".a.mp4.transcode-partial")
+        #expect(partial.lastPathComponent.hasPrefix(".") && partial.pathExtension == "transcode-partial")
         FileManager.default.createFile(atPath: partial.path, contents: Data([1]))
         AtomicOutput.cleanStalePartials(in: dir)
         #expect(!FileManager.default.fileExists(atPath: partial.path))

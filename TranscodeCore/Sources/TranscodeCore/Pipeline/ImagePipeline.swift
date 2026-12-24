@@ -99,7 +99,7 @@ enum ImagePipeline {
     static func convertToTarget(source: URL, to output: URL, settings: EncodeSettings, targetBytes: Int64) throws -> Int64 {
         var lo = 0.05, hi = 0.95
         var best: Data?
-        let scratch = output.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).probe.\(settings.image.format.fileExtension)")
+        let scratch = output.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).transcode-partial.\(settings.image.format.fileExtension)")
         defer { try? FileManager.default.removeItem(at: scratch) }
         for _ in 0..<6 {
             let mid = (lo + hi) / 2
@@ -120,19 +120,25 @@ enum ImagePipeline {
     }
 
     /// Stitches images into one PDF, one page per image at its native size (72 dpi points).
-    static func makePDF(from sources: [URL], to output: URL, settings: EncodeSettings) throws -> Int64 {
+    static func makePDF(from sources: [URL], to output: URL, settings: EncodeSettings, control: JobControl? = nil) throws -> Int64 {
         guard let consumer = CGDataConsumer(url: output as CFURL) else { throw TranscodeError.imageFailed("can't create PDF") }
         var mediaBox = CGRect(x: 0, y: 0, width: 612, height: 792)
         guard let ctx = CGContext(consumer: consumer, mediaBox: &mediaBox, [kCGPDFContextCreator: "Transcode"] as CFDictionary)
         else { throw TranscodeError.imageFailed("can't create PDF") }
         for url in sources {
-            guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-                  let image = try orientedImage(src, index: 0, settings: settings) else { continue }
-            var box = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-            let pageInfo = [kCGPDFContextMediaBox: Data(bytes: &box, count: MemoryLayout<CGRect>.size)] as CFDictionary
-            ctx.beginPDFPage(pageInfo)
-            ctx.draw(image, in: box)
-            ctx.endPDFPage()
+            try control?.checkpoint()
+            try autoreleasepool {
+                // A page that's missing without a word is worse than a failed job.
+                guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+                      let image = try orientedImage(src, index: 0, settings: settings) else {
+                    throw TranscodeError.imageFailed("“\(url.lastPathComponent)” couldn't be read")
+                }
+                var box = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+                let pageInfo = [kCGPDFContextMediaBox: Data(bytes: &box, count: MemoryLayout<CGRect>.size)] as CFDictionary
+                ctx.beginPDFPage(pageInfo)
+                ctx.draw(image, in: box)
+                ctx.endPDFPage()
+            }
         }
         ctx.closePDF()
         return fileSize(output)
@@ -156,6 +162,66 @@ enum ImagePipeline {
         }
         CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
         guard CGImageDestinationFinalize(dest) else { throw TranscodeError.imageFailed("write failed") }
+    }
+}
+
+/// Decoded frames of an animation. ImageIO wants all of them before it writes anything, which is gigabytes for a few
+/// minutes of video, so they wait in a temporary file that's mapped into memory instead of taking up memory.
+final class FrameSpool {
+    private struct Entry {
+        var offset: Int, length: Int, width: Int, height: Int, bytesPerRow: Int
+        var info: CGBitmapInfo
+        var space: CGColorSpace
+    }
+
+    private let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).transcode-frames")
+    private let handle: FileHandle
+    private var entries: [Entry] = []
+    private var size = 0
+
+    init() throws {
+        guard FileManager.default.createFile(atPath: url.path, contents: nil) else { throw TranscodeError.outputNotWritable(folder: url.deletingLastPathComponent()) }
+        handle = try FileHandle(forUpdating: url)
+        // The open file stays usable, and nothing is left behind however the job ends.
+        try FileManager.default.removeItem(at: url)
+    }
+
+    deinit { try? handle.close() }
+
+    func append(_ image: CGImage) throws {
+        try autoreleasepool {
+            guard image.bitsPerPixel == 32, let space = image.colorSpace, let data = image.dataProvider?.data as Data? else {
+                throw TranscodeError.imageFailed("a frame couldn't be read")
+            }
+            try handle.write(contentsOf: data)
+            entries.append(Entry(offset: size, length: data.count, width: image.width, height: image.height, bytesPerRow: image.bytesPerRow,
+                                 info: image.bitmapInfo, space: space))
+            size += data.count
+        }
+    }
+
+    /// The frames, backed by the file. The mapping lives as long as any of them.
+    func images() throws -> [CGImage] {
+        guard size > 0 else { return [] }
+        guard let base = mmap(nil, size, PROT_READ, MAP_PRIVATE, handle.fileDescriptor, 0), base != MAP_FAILED else {
+            throw TranscodeError.imageFailed("not enough memory for the frames")
+        }
+        let map = Mapping(base: base, size: size)
+        return try entries.map { e in
+            let bytes = Data(bytesNoCopy: base + e.offset, count: e.length, deallocator: .custom { _, _ in _ = map })
+            let provider = CGDataProvider(data: bytes as CFData)
+            guard let provider, let image = CGImage(width: e.width, height: e.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: e.bytesPerRow,
+                                                    space: e.space, bitmapInfo: e.info, provider: provider, decode: nil, shouldInterpolate: false,
+                                                    intent: .defaultIntent) else { throw TranscodeError.imageFailed("a frame couldn't be read") }
+            return image
+        }
+    }
+
+    private final class Mapping: Sendable {
+        nonisolated(unsafe) let base: UnsafeMutableRawPointer
+        let size: Int
+        init(base: UnsafeMutableRawPointer, size: Int) { self.base = base; self.size = size }
+        deinit { munmap(base, size) }
     }
 }
 
@@ -214,9 +280,10 @@ enum FrameExporter {
 
     static func animation(asset: AVAsset, to output: URL, settings: AnimationSettings, range: CMTimeRange?,
                           control: JobControl, progress: (Double) -> Void) async throws -> Int64 {
-        var images: [CGImage] = []
+        let spool = try FrameSpool()
         try await frames(asset: asset, fps: settings.fps, maxWidth: settings.maxWidth, range: range, control: control,
-                         progress: progress) { images.append($0.image) }
+                         progress: progress) { frame in try spool.append(frame.image) }
+        let images = try spool.images()
         guard !images.isEmpty else { throw TranscodeError.readerFailed("no frames") }
         guard let dest = CGImageDestinationCreateWithURL(output as CFURL, settings.format.utType.identifier as CFString, images.count, nil)
         else { throw TranscodeError.imageFailed("\(settings.format.displayName) isn't writable on this Mac") }
@@ -238,6 +305,7 @@ enum FrameExporter {
         }
         CGImageDestinationSetProperties(dest, fileProps as CFDictionary)
         for img in images { CGImageDestinationAddImage(dest, img, frameProps as CFDictionary) }
+        try control.checkpoint()
         guard CGImageDestinationFinalize(dest) else { throw TranscodeError.imageFailed("animation encode failed") }
         return fileSize(output)
     }
@@ -248,7 +316,8 @@ enum FrameExporter {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let assetDuration = try await asset.load(.duration).seconds
         let duration = range?.duration.seconds ?? assetDuration
-        let digits = max(4, String(Int(duration * fps) + 1).count)
+        let expected = duration * fps
+        let digits = max(4, String(expected.isFinite ? Int(min(max(0, expected), 1e9)) + 1 : 1).count)
         var index = 0
         var total: Int64 = 0
         try await frames(asset: asset, fps: fps, maxWidth: settings.image.maxPixelSize, range: range, control: control,

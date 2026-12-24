@@ -9,8 +9,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var termSource: DispatchSourceSignal?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        // Transcode is light only (owner decision, 2026-11-14), whatever the Mac's appearance.
-        NSApp.appearance = NSAppearance(named: .aqua)
+        // Transcode is always dark, whatever the system appearance: every window, sheet, alert and menu follows this.
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        if AppModel.isUnitTesting { NSApp.setActivationPolicy(.prohibited) }
         #if DEBUG
         // Offscreen design renders: no Dock icon, no menu bar, never the active app.
         if DesignRender.isEnabled { NSApp.setActivationPolicy(.prohibited) }
@@ -18,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if AppModel.isUnitTesting { return }
         #if DEBUG
         // Design review: `-removeFromQueue PATH` takes a file back out of the saved queue.
         if let i = CommandLine.arguments.firstIndex(of: "-removeFromQueue"), let path = CommandLine.arguments.dropFirst(i + 1).first, let model {
@@ -26,7 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 model.queue.persist()
             }
         }
-        // Design review: `-inspector on|off` shows or hides the SET panel.
+        // Design review: `-inspector on|off` shows or hides the side panel.
         if let i = CommandLine.arguments.firstIndex(of: "-inspector"), let model {
             model.settings.inspectorVisible = CommandLine.arguments.dropFirst(i + 1).first == "on"
         }
@@ -40,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let page = CommandLine.arguments.dropFirst(i + 1).first.flatMap(Int.init) ?? 0
             DispatchQueue.main.async { TranscodeOnboarding.show(model, startPage: page) }
         }
-        // Design review: `-onboardingSnapshots` writes every onboarding page, light and dark, to tmp/Onboarding and quits.
+        // Design review: `-onboardingSnapshots` writes every onboarding page to tmp/Onboarding and quits.
         if CommandLine.arguments.contains("-onboardingSnapshots"), let model {
             DispatchQueue.main.async {
                 let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Onboarding", isDirectory: true)
@@ -75,20 +77,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let model, model.queue.hasWork else { return .terminateNow }
-// Asked on the deck itself, then answered asynchronously.
-        guard let window = NSApp.windows.first(where: { $0.title == "Transcode" && $0.isVisible && !($0 is NSPanel) }) else {
-            return .terminateNow
-        }
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
-        model.deckAlert = DeckAlert(
-            title: String(localized: "QUIT WHILE CONVERTING?"),
-            message: String(localized: "Unfinished conversions restart from the beginning next time. Nothing is lost, and your originals are untouched."),
-            confirm: String(localized: "QUIT"), cancel: String(localized: "KEEP GOING"), destructive: true,
-            onConfirm: { NSApp.reply(toApplicationShouldTerminate: true) },
-            onCancel: { NSApp.reply(toApplicationShouldTerminate: false) }
-        )
-        return .terminateLater
+let alert = NSAlert()
+        alert.messageText = String(localized: "Quit while converting?")
+        alert.informativeText = String(localized: "Unfinished conversions start again from the beginning next time you open Transcode. Nothing is lost, and your originals are untouched.")
+        alert.addButton(withTitle: String(localized: "Quit"))
+        alert.addButton(withTitle: String(localized: "Keep Converting"))
+        return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
     }
 
     func applicationWillTerminate(_ notification: Notification) {

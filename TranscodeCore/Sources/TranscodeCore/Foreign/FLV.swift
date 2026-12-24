@@ -54,9 +54,11 @@ final class FLVDemuxer: ForeignDemuxer {
             switch tag.type {
             case 18:
                 let m = AMF0.metadata(tag.data)
-                if let d = m["duration"], d > 0 { duration = d }
-                if let f = m["framerate"], f > 0 { frameRate = f }
-                meta = (Int(m["width"] ?? 0), Int(m["height"] ?? 0))
+                if let d = m["duration"], d > 0, d < ForeignPacket.maxSeconds { duration = d }
+                if let f = m["framerate"], f >= 0.01, f <= 1000 { frameRate = f }
+                // Any double can be in there, including NaN: converting it unchecked would crash.
+                func size(_ key: String) -> Int { m[key].flatMap { $0 >= 0 && $0 <= 65536 ? Int($0) : nil } ?? 0 }
+                meta = (size("width"), size("height"))
             case 9:
                 if video == nil || video?.codecPrivate == nil, let t = describeVideo(tag.data, existing: video) { video = t }
                 if videoTimes.count < 120, Self.isVideoFrame(tag.data) { videoTimes.append(tag.timestamp) }

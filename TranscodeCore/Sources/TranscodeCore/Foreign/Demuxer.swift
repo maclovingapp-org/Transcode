@@ -53,6 +53,13 @@ struct ForeignTrack: Sendable {
 
 /// One block of compressed data. `frames` holds more than one entry when the container laced them together.
 struct ForeignPacket {
+    /// Timestamps past this (nanoseconds, about 73 years) only occur in damaged or hostile files.
+    static let maxTime: Int64 = 1 << 61
+    /// Longest believable packet or frame (about 73 minutes).
+    static let maxDuration: Int64 = 1 << 42
+    /// Longest believable stated length of a file, in seconds.
+    static let maxSeconds = Double(maxTime) / 1e9
+
     var track: Int
     /// Presentation time in nanoseconds.
     var pts: Int64

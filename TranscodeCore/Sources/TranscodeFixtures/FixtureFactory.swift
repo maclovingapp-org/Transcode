@@ -409,7 +409,9 @@ final class InterleavedTrack {
                 }
                 // Only the track with the earliest pending sample (or anything within 0.5 s of it) may advance.
                 let earliest = tracks.compactMap { $0.finished ? nil : $0.peek() }.min() ?? next
-                if t.input.isReadyForMoreMediaData && next <= earliest + 0.5 {
+                // After about 0.1 s without progress the window opens: the encoder can hold more than 0.5 s of video
+                // while the writer waits for the other track, and neither would ever move again.
+                if t.input.isReadyForMoreMediaData && (next <= earliest + 0.5 || stalls > 200) {
                     try t.append()
                     progressed = true
                 }

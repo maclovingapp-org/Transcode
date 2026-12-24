@@ -23,17 +23,15 @@ struct InspectorView: View {
                     InspectorForm(item: item)
                 }
             } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("NOTHING SELECTED").font(Deck.display(26))
-                    Text("Select a file to fine-tune it. PRE applies to everything else.")
-                        .font(.system(size: 13, design: .monospaced))
-                        .foregroundStyle(Deck.inkSecondary)
+                ContentUnavailableView {
+                    Label("No file selected", systemImage: "slider.horizontal.3")
+                } description: {
+                    Text("Select a file to change its settings. Everything else keeps the format chosen at the top.")
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("inspector")
+        .accessibilityIdentifier("inspector-edit")
         .onAppear { shownID = model.focusedItem?.id }
         .onChange(of: model.focusedItem?.id) { _, id in
             Task { @MainActor in shownID = id }
@@ -117,7 +115,7 @@ struct InspectorForm: View {
             }
             group("output", "Output", "square.and.arrow.down") { OutputSection(item: item, editor: editor) }
         }
-        .formStyle(DeckFormStyle())
+        .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .disabled(item.status.isActive)
     }
@@ -128,7 +126,7 @@ struct InspectorForm: View {
             DisclosureGroup(isExpanded: Binding(get: { expanded.contains(id) }, set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } })) {
                 body
             } label: {
-                SectionLabel(title: title, symbol: symbol).font(.system(.headline, design: .monospaced))
+                SectionLabel(title: title, symbol: symbol).font(.headline)
             }
         }
     }
@@ -145,8 +143,8 @@ struct SummarySection: View {
         if let info = item.info {
             if let plan = item.planSummary {
                 Text(plan)
-                    .font(.system(.body, design: .monospaced).weight(.medium))
-                    .foregroundStyle(Deck.red)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Studio.accent)
                     .fixedSize(horizontal: false, vertical: true)
             }
             DetailRow(label: "File", value: item.primaryURL.lastPathComponent)
@@ -165,13 +163,13 @@ struct SummarySection: View {
                 DetailRow(label: "Image", value: "\(img.width)×\(img.height)\(img.frameCount > 1 ? " · \(img.frameCount) frames" : "")\(img.hasAlpha ? " · alpha" : "")\(img.hasDepth ? " · depth" : "")")
             }
             ForEach(info.notes ?? [], id: \.self) { note in
-                Label { Text(note) } icon: { PixelIcon("circle-info", size: 12) }
-                    .font(.system(.subheadline, design: .monospaced))
+                Label(note, systemImage: "info.circle")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } else {
-            ProgressView()
+            ProgressView().controlSize(.small)
         }
     }
 }
@@ -185,7 +183,7 @@ struct TimeField: View {
             .monospacedDigit()
             .frame(width: 80)
             .overlay(alignment: .leading) {
-                Text(formatDuration(seconds)).font(.system(.subheadline, design: .monospaced)).foregroundStyle(.tertiary).offset(x: -52)
+                Text(formatDuration(seconds)).font(.subheadline).foregroundStyle(.tertiary).offset(x: -52)
             }
     }
 }
@@ -201,13 +199,13 @@ struct VideoSection: View {
         let s = editor.settings
         let caps = model.capabilities
         let allowSW = model.settings.allowSoftwareEncoding
-        DeckPicker("Video", selection: editor.bind(\.video.mode)) {
+        Picker("Video", selection: editor.bind(\.video.mode)) {
             Text("Re-encode").tag(StreamMode.encode)
             Text("Copy (no re-encode)").tag(StreamMode.copy)
             Text("Remove").tag(StreamMode.remove)
         }
         if s.video.mode == .encode {
-            DeckPicker("Codec", selection: editor.bind(\.video.codec)) {
+            Picker("Codec", selection: editor.bind(\.video.codec)) {
                 ForEach(VideoCodec.allCases.filter { caps?.canEncode($0, allowSoftware: allowSW) ?? true }, id: \.self) { c in
                     HStack {
                         Text(c.displayName)
@@ -217,7 +215,7 @@ struct VideoSection: View {
                 }
             }
             if s.video.codec.supportsBitrateControl {
-                DeckPicker("Rate control", selection: editor.bind(\.video.rate.mode)) {
+                Picker("Rate control", selection: editor.bind(\.video.rate.mode)) {
                     Text("Constant quality").tag(RateControl.Mode.quality)
                     Text("Average bitrate").tag(RateControl.Mode.averageBitrate)
                     if caps?.encoder(s.video.codec)?.supportsConstantBitRate == true {
@@ -227,7 +225,7 @@ struct VideoSection: View {
                 if s.video.rate.mode == .quality {
                     LabeledContent("Quality") {
                         HStack {
-                            DeckFader(value: editor.bind(\.video.rate.quality), in: 0.3...1)
+                            Slider(value: editor.bind(\.video.rate.quality), in: 0.3...1)
                             Text("\(Int(s.video.rate.quality * 100))").technical().frame(width: 28, alignment: .trailing)
                         }
                     }
@@ -240,7 +238,7 @@ struct VideoSection: View {
                         }
                     }
                     if s.video.rate.mode == .averageBitrate {
-                        DeckPicker("Peak cap", selection: editor.bind(\.video.rate.peakMultiplier)) {
+                        Picker("Peak cap", selection: editor.bind(\.video.rate.peakMultiplier)) {
                             Text("None").tag(0.0)
                             Text("1.5× average").tag(1.5)
                             Text("2× average").tag(2.0)
@@ -253,12 +251,12 @@ struct VideoSection: View {
             FrameRatePicker(rule: editor.bind(\.video.frameRate))
             profileControls(s, caps: caps)
             if item.info?.primaryVideo?.hdr.isHDR == true {
-                DeckPicker("HDR", selection: editor.bind(\.video.hdr)) {
+                Picker("HDR", selection: editor.bind(\.video.hdr)) {
                     Text("Keep HDR").tag(HDRHandling.preserve)
                     Text("Tone-map to SDR").tag(HDRHandling.toneMapSDR)
                 }
             }
-            DeckPicker("Color space", selection: editor.bind(\.video.colorSpace)) {
+            Picker("Color space", selection: editor.bind(\.video.colorSpace)) {
                 Text("Same as source").tag(OutputColorSpace.source)
                 Text("BT.709 (HD)").tag(OutputColorSpace.bt709)
                 Text("BT.2020").tag(OutputColorSpace.bt2020)
@@ -266,7 +264,7 @@ struct VideoSection: View {
             }
             if s.video.codec.supportsBitrateControl {
                 LabeledContent("Keyframe every") {
-                    DeckPicker("", selection: editor.bind(\.video.keyframeInterval)) {
+                    Picker("", selection: editor.bind(\.video.keyframeInterval)) {
                         Text("Automatic").tag(0.0)
                         Text("1 s").tag(1.0)
                         Text("2 s").tag(2.0)
@@ -286,25 +284,25 @@ struct VideoSection: View {
     @ViewBuilder private func profileControls(_ s: EncodeSettings, caps: Capabilities?) -> some View {
         switch s.video.codec {
         case .h264:
-            DeckPicker("Profile", selection: editor.bind(\.video.profile)) {
+            Picker("Profile", selection: editor.bind(\.video.profile)) {
                 Text("Automatic (High)").tag(VideoProfile.auto)
                 Text("Baseline").tag(VideoProfile.h264Baseline)
                 Text("Main").tag(VideoProfile.h264Main)
                 Text("High").tag(VideoProfile.h264High)
             }
-            DeckPicker("Entropy", selection: editor.bind(\.video.entropy)) {
+            Picker("Entropy", selection: editor.bind(\.video.entropy)) {
                 Text("Automatic").tag(EntropyMode.auto)
                 Text("CABAC").tag(EntropyMode.cabac)
                 Text("CAVLC").tag(EntropyMode.cavlc)
             }
         case .hevc:
-            DeckPicker("Bit depth", selection: editor.bind(\.video.bitDepth)) {
+            Picker("Bit depth", selection: editor.bind(\.video.bitDepth)) {
                 Text("Match source").tag(BitDepth.auto)
                 Text("8-bit").tag(BitDepth.eight)
                 if caps?.encoder(.hevc)?.supportsTenBit != false { Text("10-bit").tag(BitDepth.ten) }
             }
             if caps?.encoder(.hevc)?.supports422 == true {
-                DeckPicker("Chroma", selection: editor.bind(\.video.chroma)) {
+                Picker("Chroma", selection: editor.bind(\.video.chroma)) {
                     Text("4:2:0").tag(ChromaSubsampling.yuv420)
                     Text("4:2:2").tag(ChromaSubsampling.yuv422)
                 }
@@ -321,7 +319,7 @@ struct ResolutionPicker: View {
                                                  ("720p", 1280, 720), ("540p", 960, 540), ("480p", 854, 480), ("360p", 640, 360)]
 
     var body: some View {
-        DeckPicker("Resolution", selection: Binding(get: { tag }, set: apply)) {
+        Picker("Resolution", selection: Binding(get: { tag }, set: apply)) {
             Text("Same as source").tag("source")
             ForEach(presets, id: \.0) { p in Text("Fit \(p.0)").tag("fit-\(p.2)") }
             Text("Custom size").tag("custom")
@@ -335,7 +333,7 @@ struct ResolutionPicker: View {
                 }
                 .multilineTextAlignment(.trailing)
             }
-            DeckPicker("Fill", selection: $rule.fill) {
+            Picker("Fill", selection: $rule.fill) {
                 Text("Letterbox / pillarbox").tag(ResolutionRule.Fill.letterbox)
                 Text("Crop to fill").tag(ResolutionRule.Fill.crop)
                 Text("Stretch").tag(ResolutionRule.Fill.stretch)
@@ -362,7 +360,7 @@ struct FrameRatePicker: View {
     @Binding var rule: FrameRateRule
 
     var body: some View {
-        DeckPicker("Frame rate", selection: Binding(get: { tag }, set: apply)) {
+        Picker("Frame rate", selection: Binding(get: { tag }, set: apply)) {
             Text("Same as source").tag("source")
             Section("Peak (keeps variable timing)") {
                 ForEach([24.0, 25, 30, 48, 50, 60, 120], id: \.self) { f in Text("Up to \(Int(f)) fps").tag("peak-\(Int(f))") }
@@ -398,36 +396,36 @@ struct AudioSection: View {
     var body: some View {
         let s = editor.settings
         let caps = model.capabilities
-        DeckPicker("Audio", selection: editor.bind(\.audio.mode)) {
+        Picker("Audio", selection: editor.bind(\.audio.mode)) {
             Text("Re-encode").tag(StreamMode.encode)
             Text("Copy (no re-encode)").tag(StreamMode.copy)
             Text("Remove").tag(StreamMode.remove)
         }
         if s.audio.mode == .encode {
-            DeckPicker("Codec", selection: editor.bind(\.audio.codec)) {
+            Picker("Codec", selection: editor.bind(\.audio.codec)) {
                 ForEach(AudioCodec.allCases.filter { caps?.canWriteAudio($0, in: s.container) ?? true }, id: \.self) {
                     Text($0.displayName).tag($0)
                 }
             }
             if s.audio.codec.usesBitrate {
-                DeckPicker("Bitrate", selection: editor.bind(\.audio.bitrateKbps)) {
+                Picker("Bitrate", selection: editor.bind(\.audio.bitrateKbps)) {
                     ForEach([48, 64, 96, 128, 160, 192, 256, 320, 384, 512], id: \.self) { Text("\($0) kb/s").tag($0) }
                 }
             }
-            DeckPicker("Channels", selection: editor.bind(\.audio.mixdown)) {
+            Picker("Channels", selection: editor.bind(\.audio.mixdown)) {
                 ForEach(Mixdown.allCases, id: \.self) { Text($0.displayName).tag($0) }
             }
-            DeckPicker("Sample rate", selection: editor.bind(\.audio.sampleRate)) {
+            Picker("Sample rate", selection: editor.bind(\.audio.sampleRate)) {
                 Text("Same as source").tag(Int?.none)
                 ForEach([44_100, 48_000, 96_000], id: \.self) { Text("\(Double($0) / 1000, format: .number) kHz").tag(Int?.some($0)) }
             }
             LabeledContent("Gain") {
                 HStack {
-                    DeckFader(value: editor.bind(\.audio.gainDB), in: -12...12, step: 0.5)
+                    Slider(value: editor.bind(\.audio.gainDB), in: -12...12, step: 0.5)
                     Text(String(format: "%+.1f dB", s.audio.gainDB)).technical().frame(width: 58, alignment: .trailing)
                 }
             }
-            DeckPicker("Normalize", selection: editor.bind(\.audio.normalization)) {
+            Picker("Normalize", selection: editor.bind(\.audio.normalization)) {
                 Text("Off").tag(Normalization.none)
                 Text("Peak (−1 dBFS)").tag(Normalization.peak)
                 Text("Loudness (≈ −16 LUFS)").tag(Normalization.loudness)
@@ -435,14 +433,14 @@ struct AudioSection: View {
             Toggle("Copy tracks that are already compatible", isOn: editor.bind(\.audio.passthroughWhenCompatible))
             if model.capabilities?.voiceIsolation == true {
                 Toggle("Isolate voice", isOn: editor.bind(\.audio.isolateVoice))
-                    .deckHelp("Apple's Sound Isolation keeps speech and removes background noise, music and hum.")
+                    .help("Apple's Sound Isolation keeps speech and removes background noise, music and hum.")
             }
         }
         if s.audio.mode != .remove, item.kind == .video, !(item.info?.audio ?? []).isEmpty {
             AudioSyncControl(editor: editor)
         }
         if let tracks = item.info?.audio, tracks.count > 1, s.audio.mode != .remove {
-            DeckPicker("Tracks", selection: editor.bind(\.audio.tracks)) {
+            Picker("Tracks", selection: editor.bind(\.audio.tracks)) {
                 Text("All tracks").tag(AudioTrackSelection.all)
                 Text("First track only").tag(AudioTrackSelection.first)
                 Text("Choose…").tag(AudioTrackSelection.selected)
@@ -472,30 +470,28 @@ struct SubtitleSection: View {
         let subs = item.info?.subtitles ?? []
         if subs.isEmpty {
             Text("No subtitles found. To add an .srt or .vtt file, drop it together with the video (macOS only lets Transcode open files you hand it).")
-                .font(.system(.body, design: .monospaced))
+                .font(.body)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
             FlowChips(items: subs.map { ($0.sidecarURL == nil ? "captions.bubble" : "doc.text", $0.displayName) })
-            DeckPicker("Subtitles", selection: editor.bind(\.subtitles.mode)) {
+            Picker("Subtitles", selection: editor.bind(\.subtitles.mode)) {
                 Text("Don't include").tag(SubtitleSettings.Mode.none)
                 Text("Soft (selectable)").tag(SubtitleSettings.Mode.soft)
                 Text("Burn into picture").tag(SubtitleSettings.Mode.burnIn)
             }
             if editor.settings.subtitles.mode == .burnIn {
-                DeckPicker("Track", selection: editor.bind(\.subtitles.burnInTrack)) {
+                Picker("Track", selection: editor.bind(\.subtitles.burnInTrack)) {
                     ForEach(Array(subs.enumerated()), id: \.offset) { i, s in Text(s.displayName).tag(i) }
                 }
                 LabeledContent("Size") {
-                    DeckFader(value: editor.bind(\.subtitles.style.relativeSize), in: 0.03...0.09)
+                    Slider(value: editor.bind(\.subtitles.style.relativeSize), in: 0.03...0.09)
                 }
-                LabeledContent("Color") {
-                    DeckSwatches(selection: Binding(
-                        get: { Color(hex: editor.settings.subtitles.style.textColorHex) ?? .white },
-                        set: { editor.bind(\.subtitles.style.textColorHex).wrappedValue = $0.hexString }), label: "Subtitle colour")
-                }
+                ColorPicker("Color", selection: Binding(
+                    get: { Color(hex: editor.settings.subtitles.style.textColorHex) ?? .white },
+                    set: { editor.bind(\.subtitles.style.textColorHex).wrappedValue = $0.hexString }), supportsOpacity: false)
                 Toggle("Background box", isOn: editor.bind(\.subtitles.style.backgroundBox))
-                DeckPicker("Position", selection: editor.bind(\.subtitles.style.position)) {
+                Picker("Position", selection: editor.bind(\.subtitles.style.position)) {
                     Text("Bottom").tag(SubtitleStyle.Position.bottom)
                     Text("Top").tag(SubtitleStyle.Position.top)
                 }
@@ -510,8 +506,8 @@ struct FlowChips: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, i in
-                Label { Text(i.1) } icon: { PixelIcon(PixelIcons.symbol(i.0), size: 12) }
-                    .font(.system(.subheadline, design: .monospaced))
+                Label(i.1, systemImage: i.0)
+                    .font(.subheadline)
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(.quaternary, in: Capsule())
             }
@@ -527,16 +523,16 @@ struct PictureSection: View {
 
     var body: some View {
         PreviewPanel(item: item).id(item.id)
-        DeckPicker("Rotate", selection: editor.bind(\.picture.rotation)) {
+        Picker("Rotate", selection: editor.bind(\.picture.rotation)) {
             Text("0°").tag(0)
             Text("90°").tag(90)
             Text("180°").tag(180)
             Text("270°").tag(270)
         }
-        .deckPickerStyle(.segmented)
+        .pickerStyle(.segmented)
         Toggle("Flip horizontally", isOn: editor.bind(\.picture.flipHorizontal))
         Toggle("Flip vertically", isOn: editor.bind(\.picture.flipVertical))
-        DeckPicker("Crop", selection: editor.bind(\.picture.crop.mode)) {
+        Picker("Crop", selection: editor.bind(\.picture.crop.mode)) {
             Text("None").tag(CropSettings.Mode.none)
             Text("Remove black bars").tag(CropSettings.Mode.auto)
             Text("Manual").tag(CropSettings.Mode.manual)
@@ -556,7 +552,7 @@ struct PictureSection: View {
                 }
             }
         }
-        DeckPicker("Scaling", selection: editor.bind(\.picture.scaler)) {
+        Picker("Scaling", selection: editor.bind(\.picture.scaler)) {
             Text("Lanczos (sharpest)").tag(Scaler.lanczos)
             Text("Bicubic (softer)").tag(Scaler.bicubic)
         }
@@ -591,7 +587,7 @@ struct ChapterSection: View {
         let chapters = item.info?.chapters ?? []
         Toggle("Keep chapters", isOn: editor.bind(\.options.preserveChapters))
         if chapters.isEmpty {
-            Text("This file has no chapters.").foregroundStyle(.secondary).font(.system(.body, design: .monospaced))
+            Text("This file has no chapters.").foregroundStyle(.secondary).font(.body)
         } else {
             ForEach(Array(chapters.enumerated()), id: \.offset) { i, c in
                 HStack {
@@ -603,18 +599,18 @@ struct ChapterSection: View {
                             titles[i] = newValue
                             editor.bindOverride(\.chapterTitles).wrappedValue = titles
                         }))
-                    DeckMenu {
+                    Menu {
                         Button("Convert this chapter only") {
                             editor.bindOverride(\.trimStart).wrappedValue = c.start
                             editor.bindOverride(\.trimEnd).wrappedValue = c.start + c.duration
                         }
                         Button("Start here") { editor.bindOverride(\.trimStart).wrappedValue = c.start }
                         Button("End here") { editor.bindOverride(\.trimEnd).wrappedValue = c.start + c.duration }
-                    } label: { PixelIcon("scissors", size: 12) }
-                    
-                    .buttonStyle(.deckGhost)
+                    } label: { Image(systemName: "scissors") }
+                    .menuStyle(.button)
+                    .buttonStyle(.borderless)
                     .fixedSize()
-                    .deckHelp("Trim by chapter")
+                    .help("Trim by chapter")
                 }
             }
         }
@@ -638,11 +634,11 @@ struct ContainerSection: View {
                 }
             }
             : [.mp4, .mov, .m4v, .mkv]
-        DeckPicker("Format", selection: Binding(get: { s.container }, set: { setContainer($0) })) {
+        Picker("Format", selection: Binding(get: { s.container }, set: { setContainer($0) })) {
             ForEach(options, id: \.self) { Text($0.displayName).tag($0) }
         }
         if s.container == .m4b {
-            Text("Audiobooks keep chapters. Merge several files to get one chapter per file.").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
+            Text("Audiobooks keep chapters. Merge several files to get one chapter per file.").font(.subheadline).foregroundStyle(.secondary)
         }
         if s.container.isMPEG4Family {
             Toggle("Fast start (optimize for web)", isOn: editor.bind(\.options.fastStart))
@@ -676,12 +672,12 @@ struct AudioSyncControl: View {
         let value = offset.wrappedValue ?? 0
         LabeledContent("Audio sync") {
             HStack {
-                DeckFader(value: Binding(get: { value }, set: { offset.wrappedValue = abs($0) < 0.005 ? nil : ($0 * 100).rounded() / 100 }),
+                Slider(value: Binding(get: { value }, set: { offset.wrappedValue = abs($0) < 0.005 ? nil : ($0 * 100).rounded() / 100 }),
                        in: -1...1)
                 Text(label(value)).technical().frame(width: 92, alignment: .trailing)
             }
         }
-        .deckHelp("Move the sound earlier or later if it's out of step with the picture.")
+        .help("Move the sound earlier or later if it's out of step with the picture.")
     }
 
     private func label(_ v: Double) -> String {
@@ -745,19 +741,19 @@ struct ImageSection: View {
         let caps = model.capabilities
         let formats: [ContainerFormat] = [.heic, .jpeg, .png, .tiff, .gif, .bmp, .webp, .avif, .jpeg2000]
         if editor.settings.kind != .pdf {
-            DeckPicker("Format", selection: editor.bind(\.image.format)) {
+            Picker("Format", selection: editor.bind(\.image.format)) {
                 ForEach(formats.filter { caps?.canWriteImage($0) ?? true }, id: \.self) { Text($0.displayName).tag($0) }
             }
             if [.heic, .jpeg, .avif, .jpeg2000, .webp].contains(editor.settings.image.format) {
                 LabeledContent("Quality") {
                     HStack {
-                        DeckFader(value: editor.bind(\.image.quality), in: 0.1...1)
+                        Slider(value: editor.bind(\.image.quality), in: 0.1...1)
                         Text("\(Int(editor.settings.image.quality * 100))").technical().frame(width: 28)
                     }
                 }
             }
         }
-        DeckPicker("Resize", selection: editor.bind(\.image.maxPixelSize)) {
+        Picker("Resize", selection: editor.bind(\.image.maxPixelSize)) {
             Text("Original size").tag(Int?.none)
             ForEach([4096, 3000, 2048, 1600, 1280, 1024, 640], id: \.self) { Text("Longest side \($0) px").tag(Int?.some($0)) }
         }
@@ -774,13 +770,13 @@ struct ImagePictureSection: View {
     let editor: SettingsEditor
 
     var body: some View {
-        DeckPicker("Rotate", selection: editor.bind(\.picture.rotation)) {
+        Picker("Rotate", selection: editor.bind(\.picture.rotation)) {
             Text("0°").tag(0)
             Text("90°").tag(90)
             Text("180°").tag(180)
             Text("270°").tag(270)
         }
-        .deckPickerStyle(.segmented)
+        .pickerStyle(.segmented)
         Toggle("Flip horizontally", isOn: editor.bind(\.picture.flipHorizontal))
         Toggle("Flip vertically", isOn: editor.bind(\.picture.flipVertical))
         Toggle("Black & white", isOn: editor.bind(\.filters.grayscale))
@@ -791,15 +787,15 @@ struct AnimationSection: View {
     let editor: SettingsEditor
 
     var body: some View {
-        DeckPicker("Format", selection: editor.bind(\.animation.format)) {
+        Picker("Format", selection: editor.bind(\.animation.format)) {
             Text("GIF").tag(ContainerFormat.gif)
             Text("Animated PNG").tag(ContainerFormat.png)
             Text("Animated HEIC").tag(ContainerFormat.heics)
         }
-        DeckPicker("Frame rate", selection: editor.bind(\.animation.fps)) {
+        Picker("Frame rate", selection: editor.bind(\.animation.fps)) {
             ForEach([8.0, 10, 12, 15, 20, 24, 30], id: \.self) { Text("\(Int($0)) fps").tag($0) }
         }
-        DeckPicker("Width", selection: editor.bind(\.animation.maxWidth)) {
+        Picker("Width", selection: editor.bind(\.animation.maxWidth)) {
             ForEach([320, 480, 640, 800, 1080, 1280], id: \.self) { Text("\($0) px").tag($0) }
         }
         Toggle("Loop forever", isOn: editor.bind(\.animation.loopForever))
@@ -811,14 +807,13 @@ struct UnsupportedInline: View {
     let item: JobItem
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("CAN'T OPEN").font(Deck.display(40)).foregroundStyle(Deck.red)
+        ContentUnavailableView {
+            Label("Can't open this file", systemImage: "nosign")
+        } description: {
             Text(item.info?.unsupportedReason?.message ?? String(localized: "macOS can't read this file."))
-                .font(.system(size: 14, design: .monospaced))
-                .fixedSize(horizontal: false, vertical: true)
+        } actions: {
             Button("Learn more") { model.unsupportedItem = item }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 

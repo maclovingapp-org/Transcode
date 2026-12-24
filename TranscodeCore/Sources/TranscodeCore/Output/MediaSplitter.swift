@@ -55,23 +55,33 @@ public enum MediaSplitter {
             let bounds = [CMTime.zero] + cuts + [duration]
             let n = bounds.count - 1
             var urls: [URL] = []
-            for i in 0..<n {
-                let url = partURL(i, n)
-                try await job.export(CMTimeRange(start: bounds[i], end: bounds[i + 1]), to: url, title: nil)
-                urls.append(url)
+            do {
+                for i in 0..<n {
+                    let url = partURL(i, n)
+                    try await job.export(CMTimeRange(start: bounds[i], end: bounds[i + 1]), to: url, title: nil)
+                    urls.append(url)
+                }
+            } catch {
+                urls.forEach { try? FileManager.default.removeItem(at: $0) }
+                throw error
             }
             return urls
 
         case .ranges(let ranges):
             guard !ranges.isEmpty else { throw TranscodeError.invalidSettings("no ranges to split") }
             var urls: [URL] = []
-            for (i, r) in ranges.enumerated() {
-                let end = r.end >= duration.seconds ? duration : min(duration, CMTime(seconds: r.end, preferredTimescale: 600_000))
-                let start = job.keyframe(atOrBefore: CMTime(seconds: max(0, r.start), preferredTimescale: 600_000))
-                guard end > start else { throw TranscodeError.invalidSettings("the range \(r.start)–\(r.end) s is empty") }
-                let url = partURL(i, ranges.count)
-                try await job.export(CMTimeRange(start: start, end: end), to: url, title: r.title)
-                urls.append(url)
+            do {
+                for (i, r) in ranges.enumerated() {
+                    let end = r.end >= duration.seconds ? duration : min(duration, CMTime(seconds: r.end, preferredTimescale: 600_000))
+                    let start = job.keyframe(atOrBefore: CMTime(seconds: max(0, r.start), preferredTimescale: 600_000))
+                    guard end > start else { throw TranscodeError.invalidSettings("the range \(r.start)–\(r.end) s is empty") }
+                    let url = partURL(i, ranges.count)
+                    try await job.export(CMTimeRange(start: start, end: end), to: url, title: r.title)
+                    urls.append(url)
+                }
+            } catch {
+                urls.forEach { try? FileManager.default.removeItem(at: $0) }
+                throw error
             }
             return urls
 
@@ -97,7 +107,7 @@ public enum MediaSplitter {
                 var end = job.endCut(from: start, target: start.seconds + budget)
                 var attempt = 0
                 while true {
-                    let temp = folder.appendingPathComponent(".transcode-split-\(tag)-\(temps.count).\(ext)")
+                    let temp = folder.appendingPathComponent(".\(tag)-\(temps.count).transcode-partial.\(ext)")
                     try await job.export(CMTimeRange(start: start, end: end), to: temp, title: nil)
                     let size = fileSize(temp)
                     if size <= limit {

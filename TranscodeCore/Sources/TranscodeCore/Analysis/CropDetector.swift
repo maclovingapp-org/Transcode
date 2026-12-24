@@ -56,7 +56,7 @@ public enum CropDetector {
         var l = 0; while l < w / 3 && colDark(l) { l += 1 }
         var r = 0; while r < w / 3 && colDark(w - 1 - r) { r += 1 }
         // A fully black frame tells us nothing.
-        if t >= h / 3 && b >= h / 3 { return (0, 0, 0, 0) }
+        if t >= h / 3 && b >= h / 3 { return nil }
         return (t, b, l, r)
     }
 }

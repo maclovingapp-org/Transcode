@@ -6,14 +6,17 @@ import TranscodeFixtures
 /// Fixtures are generated once per test process into a temp folder.
 actor FixtureCache {
     static let shared = FixtureCache()
-    private var set: FixtureFactory.Set?
+    /// Shared by every caller: suites run at the same time, and two of them writing the same files gave truncated ones.
+    private var task: Task<FixtureFactory.Set, Error>?
 
     func get() async throws -> FixtureFactory.Set {
-        if let set { return set }
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("TranscodeFixtures-v3", isDirectory: true)
-        let s = try await FixtureFactory.makeStandardSet(in: dir)
-        set = s
-        return s
+        if let task { return try await task.value }
+        let t = Task {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("TranscodeFixtures-v3", isDirectory: true)
+            return try await FixtureFactory.makeStandardSet(in: dir)
+        }
+        task = t
+        return try await t.value
     }
 }
 

@@ -19,15 +19,15 @@ struct CompareView: View {
         VStack(spacing: Tokens.Spacing.m) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Compare").font(.system(.title3, design: .monospaced).weight(.semibold))
+                    Text("Compare").font(.title3.weight(.semibold))
                     if let r = item.result { Text(r.summary).foregroundStyle(.secondary) }
                 }
                 Spacer()
-                DeckPicker("Mode", selection: $mode) {
+                Picker("Mode", selection: $mode) {
                     Text("Wipe").tag(Mode.wipe)
                     Text("Side by side").tag(Mode.sideBySide)
                 }
-                .deckPickerStyle(.segmented)
+                .pickerStyle(.segmented)
                 .fixedSize()
                 .labelsHidden()
             }
@@ -57,11 +57,11 @@ struct CompareView: View {
                     }
                 }
             }
-            .background(.black, in: .rect(cornerRadius: 12))
-            .clipShape(.rect(cornerRadius: 12))
+            .background(.black, in: .rect(cornerRadius: 6))
+            .clipShape(.rect(cornerRadius: 6))
             if duration > 0 {
                 HStack {
-                    DeckFader(value: $time, in: 0...duration) { editing in if !editing { Task { await load() } } }
+                    Slider(value: $time, in: 0...duration) { editing in if !editing { Task { await load() } } }
                     Text(formatDuration(time)).technical().frame(width: 50)
                 }
             }
@@ -75,6 +75,7 @@ struct CompareView: View {
         }
         .padding(Tokens.Spacing.xl)
         .frame(minWidth: 860, minHeight: 600)
+        .studioSurface()
         .task { await load() }
     }
 

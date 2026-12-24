@@ -55,10 +55,16 @@ public enum ForeignMedia {
 
     /// Removes prepared copies not used for `maxAge`, then the least recently used ones until the cache fits `maxBytes`.
     public static func pruneCache(maxBytes: Int64 = 20 << 30, maxAge: TimeInterval = 3 * 86400) {
+        pruneCache(in: cacheDirectory, maxBytes: maxBytes, maxAge: maxAge)
+    }
+
+    static func pruneCache(in cacheDirectory: URL, maxBytes: Int64, maxAge: TimeInterval) {
         let fm = FileManager.default
         guard let files = try? fm.contentsOfDirectory(at: cacheDirectory, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey]) else { return }
-        // Partial files from an interrupted run are never valid.
-        for f in files where f.lastPathComponent.contains(".partial") { try? fm.removeItem(at: f) }
+        let busy = PreparedFiles.shared.busy
+        func isBusy(_ f: URL) -> Bool { busy.contains(String(f.lastPathComponent.prefix { $0 != "." })) }
+        // Partial files from an interrupted run are never valid. One being written right now is another file's copy.
+        for f in files where f.lastPathComponent.contains(".partial") && !isBusy(f) { try? fm.removeItem(at: f) }
         var entries: [(key: String, used: Date, bytes: Int64)] = []
         for json in files where json.pathExtension == "json" {
             let key = json.deletingPathExtension().lastPathComponent
@@ -68,14 +74,16 @@ public enum ForeignMedia {
             entries.append((key, used, bytes))
         }
         let referenced = Set(entries.map(\.key))
-        for f in files where f.pathExtension == "mov" && !referenced.contains(f.deletingPathExtension().lastPathComponent) {
+        for f in files where f.pathExtension == "mov" && !referenced.contains(f.deletingPathExtension().lastPathComponent) && !isBusy(f) {
             try? fm.removeItem(at: f)
         }
         entries.sort { $0.used > $1.used }
         var total: Int64 = 0
-        for e in entries {
+        for (i, e) in entries.enumerated() {
             total += e.bytes
-            if Date().timeIntervalSince(e.used) > maxAge || total > maxBytes {
+            // The newest copy stays even when it's bigger than the whole budget, or a very large file could never be opened.
+            if busy.contains(e.key) { continue }
+            if Date().timeIntervalSince(e.used) > maxAge || (total > maxBytes && i > 0) {
                 try? fm.removeItem(at: cacheDirectory.appendingPathComponent("\(e.key).mov"))
                 try? fm.removeItem(at: cacheDirectory.appendingPathComponent("\(e.key).json"))
             }
@@ -99,11 +107,47 @@ public enum ForeignMedia {
     }
 }
 
+/// Prepared copies that must not be removed: being written, or being read by a running job.
+final class PreparedFiles: @unchecked Sendable {
+    static let shared = PreparedFiles()
+    private let lock = NSLock()
+    private var counts: [String: Int] = [:]
+
+    var busy: Set<String> { lock.withLock { Set(counts.keys) } }
+    func retain(_ key: String) { lock.withLock { counts[key, default: 0] += 1 } }
+    func release(_ key: String) {
+        lock.withLock {
+            counts[key, default: 1] -= 1
+            if counts[key] == 0 { counts[key] = nil }
+        }
+    }
+}
+
+extension ForeignMedia {
+    /// Keeps the prepared copies of `urls` in the cache until released.
+    struct Lease {
+        private let keys: [String]
+        init(_ urls: [URL]) {
+            keys = urls.filter(ForeignMedia.isForeign).compactMap(ForeignMedia.cacheKey)
+            keys.forEach(PreparedFiles.shared.retain)
+        }
+        func release() { keys.forEach(PreparedFiles.shared.release) }
+    }
+}
+
 /// Runs remuxes off the cooperative pool, two at a time, and shares one run between callers asking for the same file.
 actor RemuxCoordinator {
     static let shared = RemuxCoordinator()
 
-    private var inflight: [String: Task<ForeignMedia.Prepared, Error>] = [:]
+    private struct Run {
+        let id = UUID()
+        let task: Task<ForeignMedia.Prepared, Error>
+        var waiters = 0
+    }
+
+    private var inflight: [String: Run] = [:]
+    /// Cancelled runs that are still cleaning up; a new run for the same file waits for them.
+    private var stopping: [String: Task<ForeignMedia.Prepared, Error>] = [:]
     private var listeners: [String: [@Sendable (Double) -> Void]] = [:]
     private var running = 0
     private var waiting: [CheckedContinuation<Void, Never>] = []
@@ -121,21 +165,47 @@ actor RemuxCoordinator {
             return p
         }
         if let progress { listeners[key, default: []].append(progress) }
-        if let task = inflight[key] { return try await task.value }
-
-        let task = Task<ForeignMedia.Prepared, Error> {
-            await acquire()
-            defer { release() }
-            return try await Self.remux(url, movie: movie, meta: meta) { f in
-                Task { await self.report(key, f) } // the coordinator is a process-wide singleton
+        if inflight[key] == nil {
+            let previous = stopping[key]
+            inflight[key] = Run(task: Task {
+                _ = await previous?.result
+                await acquire()
+                defer { release() }
+                try Task.checkCancellation()
+                PreparedFiles.shared.retain(key)
+                defer { PreparedFiles.shared.release(key) }
+                return try await Self.remux(url, movie: movie, meta: meta) { f in
+                    Task { await self.report(key, f) } // the coordinator is a process-wide singleton
+                }
+            })
+        }
+        inflight[key]?.waiters += 1
+        guard let run = inflight[key] else { throw CancellationError() }
+        defer {
+            if inflight[key]?.id == run.id {
+                inflight[key] = nil
+                listeners[key] = nil
             }
         }
-        inflight[key] = task
-        defer {
-            inflight[key] = nil
-            listeners[key] = nil
+        return try await withTaskCancellationHandler { try await run.task.value } onCancel: {
+            Task { await self.abandon(key, run: run.id) }
         }
-        return try await task.value
+    }
+
+    /// One caller gave up. The run stops when nobody is waiting for it any more.
+    private func abandon(_ key: String, run id: UUID) {
+        guard var run = inflight[key], run.id == id else { return }
+        run.waiters -= 1
+        inflight[key] = run
+        guard run.waiters <= 0 else { return }
+        inflight[key] = nil
+        listeners[key] = nil
+        stopping[key] = run.task
+        run.task.cancel()
+        Task {
+            _ = await run.task.result
+            if inflight[key] == nil { stopping[key] = nil }
+        }
     }
 
     private func report(_ key: String, _ fraction: Double) {
@@ -170,7 +240,7 @@ actor RemuxCoordinator {
                 DispatchQueue.global(qos: .userInitiated).async {
                     do {
                         let demuxer = try ForeignMedia.makeDemuxer(url)
-                        let outcome = try Remuxer(demuxer: demuxer, output: partial).run(progress: progress) { cancelled.value }
+                        let outcome = try Remuxer(demuxer: demuxer, output: partial, reopen: { try ForeignMedia.makeDemuxer(url) }).run(progress: progress) { cancelled.value }
                         try? FileManager.default.removeItem(at: movie)
                         try FileManager.default.moveItem(at: partial, to: movie)
                         let prepared = ForeignMedia.Prepared(url: movie, formatName: demuxer.formatName, notes: outcome.notes)

@@ -139,3 +139,9 @@ struct JobItemSnapshot: Codable {
         return item
     }
 }
+
+/// One saved entry, or nil when it can't be read: a damaged entry mustn't empty the whole list.
+struct ReadableSnapshot: Decodable {
+    var value: JobItemSnapshot?
+    init(from decoder: Decoder) throws { value = try? JobItemSnapshot(from: decoder) }
+}

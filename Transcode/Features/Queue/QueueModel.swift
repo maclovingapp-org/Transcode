@@ -37,7 +37,8 @@ final class QueueModel {
     @ObservationIgnored private var activity: NSObjectProtocol?
     @ObservationIgnored private var batchFolder: URL?
     @ObservationIgnored private var scheduleTask: Task<Void, Never>?
-    @ObservationIgnored private var completedInBatch = 0
+    /// Files finished since Convert was pressed, for "2 of 5 converted".
+    private(set) var completedInBatch = 0
     /// Last time each job's progress reached the UI (updates are coalesced to keep the main thread free).
     @ObservationIgnored private var lastProgressUI: [JobID: TimeInterval] = [:]
 
@@ -86,6 +87,22 @@ final class QueueModel {
     var activeItems: [JobItem] { items.filter { $0.status.isActive || $0.status == .queued } }
     var finishedItems: [JobItem] { items.filter { $0.status == .done } }
     var queueItems: [JobItem] { items.filter { $0.status != .done } }
+    /// When this run of the app started: files finished since then stay visible in the queue.
+    @ObservationIgnored let sessionStart = Date()
+    /// Finished files the person cleared from the queue view (they stay in Finished).
+    var clearedFromQueue: Set<JobID> = []
+    /// What the Queue screen lists: everything still to do, then what finished during this session.
+    var queueScreenItems: [JobItem] {
+        items.filter { $0.status != .done || ($0.addedAt >= sessionStart && !clearedFromQueue.contains($0.id)) }
+    }
+    /// Files finished this session that the Queue screen still shows.
+    var sessionFinishedItems: [JobItem] { queueScreenItems.filter { $0.status == .done } }
+
+    /// Takes finished files off the Queue screen. They stay in Finished.
+    func clearFinishedFromQueue() {
+        clearedFromQueue.formUnion(sessionFinishedItems.map(\.id))
+        selection.subtract(clearedFromQueue)
+    }
     var selectedItems: [JobItem] { items.filter { selection.contains($0.id) } }
     var hasWork: Bool { !activeItems.isEmpty }
 
@@ -94,6 +111,32 @@ final class QueueModel {
         guard !tracked.isEmpty else { return 0 }
         return tracked.map(\.fractionComplete).reduce(0, +) / Double(tracked.count)
     }
+
+    /// Nothing is moving: the whole queue is paused, or every file in it is.
+    var isPaused: Bool { !isRunning || activeItems.allSatisfy { $0.status == .paused } }
+
+    /// "6:42 PM", when the work ends. Nil while files still wait their turn, because nobody knows yet how long they take.
+    var finishTime: String? {
+        let active = activeItems
+        guard isRunning, !active.contains(where: { [.queued, .paused, .waitingForFolder].contains($0.status) }),
+              let eta = active.compactMap({ $0.progress?.etaSeconds }).max(), eta.isFinite, eta > 0 else { return nil }
+        return Date().addingTimeInterval(eta).formatted(date: .omitted, time: .shortened)
+    }
+
+    /// The one line about the whole queue: "2 of 5 converted", "Converting, done about 6:42 PM".
+    var workSummary: String {
+        let total = completedInBatch + activeItems.count
+        if isPaused {
+            return total > 1 ? String(localized: "Paused · \(completedInBatch) of \(total) converted") : String(localized: "Paused")
+        }
+        let head = total > 1 ? String(localized: "\(completedInBatch) of \(total) converted") : String(localized: "Converting")
+        return finishTime.map { String(localized: "\(head) · done about \($0)") } ?? head
+    }
+
+    #if DEBUG
+    /// Lets the offscreen renders show the running state without converting anything.
+    func setRunningForRender(_ on: Bool, completed: Int = 0) { isRunning = on; completedInBatch = completed }
+    #endif
 
     var globalPreset: Preset? { app?.presets.preset(id: globalPresetID) }
 
@@ -366,10 +409,10 @@ final class QueueModel {
         guard !targets.isEmpty else { return }
 
         if app.settings.outputRule == .replaceOriginal && !app.settings.confirmedReplaceOriginal {
-            app.deckAlert = DeckAlert(
-                title: String(localized: "REPLACE THE ORIGINALS?"),
-                message: String(localized: "Each original will be moved to the Trash after its conversion succeeds. You can put it back from the Trash if you need to."),
-                confirm: String(localized: "REPLACE"), cancel: String(localized: "CANCEL"), destructive: true
+            app.alert = AppAlert(
+                title: String(localized: "Replace the originals?"),
+                message: String(localized: "Each original moves to the Trash after its conversion succeeds. You can put it back from the Trash if you need to."),
+                confirm: String(localized: "Replace Originals"), cancel: String(localized: "Cancel"), destructive: true
             ) { [weak self] in
                 app.settings.confirmedReplaceOriginal = true
                 Task { await self?.convert(ids) }
@@ -584,8 +627,8 @@ final class QueueModel {
     }
 
     func restore() {
-        guard let data = try? Data(contentsOf: queueURL), let snaps = try? JSONDecoder().decode([JobItemSnapshot].self, from: data) else { return }
-        let restored = snaps.map { $0.makeItem() }
+        guard let data = try? Data(contentsOf: queueURL), let snaps = try? JSONDecoder().decode([ReadableSnapshot].self, from: data) else { return }
+        let restored = snaps.compactMap { $0.value?.makeItem() }
         items = restored
         var resume: [JobID] = []
         for item in restored {
@@ -593,6 +636,9 @@ final class QueueModel {
                 item.status = .ready
                 resume.append(item.id)
                 AtomicOutput.cleanStalePartials(in: item.primaryURL.deletingLastPathComponent())
+                if app?.settings.outputRule == .fixedFolder, let path = app?.settings.fixedFolderPath {
+                    AtomicOutput.cleanStalePartials(in: URL(fileURLWithPath: path, isDirectory: true))
+                }
             }
             analyze(item)
         }

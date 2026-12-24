@@ -37,8 +37,14 @@ public enum SubtitleParser {
 
     public static func parse(url: URL) throws -> [SubtitleCue] {
         let data = try Data(contentsOf: url)
-        let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
-        return parse(text)
+        return parse(decode(data))
+    }
+
+    /// UTF-8, UTF-16 with a byte-order mark, or else the Windows Western encoding many older .srt files use.
+    static func decode(_ data: Data) -> String {
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]), let s = String(data: data, encoding: .utf16) { return s }
+        return String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252)
+            ?? String(data: data, encoding: .isoLatin1) ?? String(decoding: data, as: UTF8.self)
     }
 
     static func parseTime(_ raw: String) -> Double? {

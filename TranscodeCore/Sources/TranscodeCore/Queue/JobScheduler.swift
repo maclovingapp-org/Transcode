@@ -144,6 +144,8 @@ public actor JobScheduler {
             c.cancel()
         } else if let s = states[id], !s.isTerminal {
             setState(id, .cancelled)
+            // The last waiting job is gone: nothing else will report the end of the batch.
+            reportIfDrained()
         }
     }
 
@@ -207,6 +209,10 @@ public actor JobScheduler {
             launch(r)
             if video { runningV += 1 } else { runningO += 1 }
         }
+        reportIfDrained()
+    }
+
+    private func reportIfDrained() {
         if tasks.isEmpty && !order.contains(where: { states[$0].map { !$0.isTerminal && !isWaiting($0) } ?? false }) {
             continuation.yield(.drained)
         }
@@ -252,10 +258,12 @@ public actor JobScheduler {
 
     private func finished(_ id: JobID, _ state: JobState) {
         tasks[id] = nil
+        controls[id] = nil
         lastProgress[id] = nil
         if requests[id] != nil { setState(id, state) }
         persist()
         pump()
+        if !isStarted { reportIfDrained() }
     }
 
     private func setState(_ id: JobID, _ s: JobState) {

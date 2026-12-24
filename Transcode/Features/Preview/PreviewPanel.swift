@@ -38,19 +38,16 @@ struct PreviewPanel: View {
                                         Rectangle().frame(width: geo.size.width * split)
                                     }
                                 Rectangle()
-                                    .fill(.black.opacity(0.5))
-                                    .frame(width: 3.5)
-                                    .position(x: geo.size.width * split, y: geo.size.height / 2)
-                                Rectangle()
                                     .fill(.white)
                                     .frame(width: 1.5)
                                     .position(x: geo.size.width * split, y: geo.size.height / 2)
+                                    .shadow(radius: 2)
                             }
                             .overlay(alignment: .topLeading) { Badge(text: String(localized: "Before")).padding(6) }
                             .overlay(alignment: .topTrailing) { Badge(text: String(localized: "After"), prominent: true).padding(6) }
                         }
                     } else {
-                        ProgressView().tint(.white)
+                        ProgressView().controlSize(.small).tint(.white)
                     }
                 }
                 .contentShape(Rectangle())
@@ -67,8 +64,8 @@ struct PreviewPanel: View {
 
             if duration > 0 {
                 HStack {
-                    PixelIcon("video").foregroundStyle(.secondary)
-                    DeckFader(value: $time, in: 0...max(0.1, duration)) { editing in
+                    Image(systemName: "film").foregroundStyle(.secondary)
+                    Slider(value: $time, in: 0...max(0.1, duration)) { editing in
                         if !editing { Task { await render() } }
                     }
                     Text(formatDuration(time)).technical().foregroundStyle(.secondary).frame(width: 44)

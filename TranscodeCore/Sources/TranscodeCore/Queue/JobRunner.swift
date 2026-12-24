@@ -66,9 +66,13 @@ public enum JobRunner {
         let primary = req.primarySource
         // What AVFoundation reads: the source itself, or its prepared QuickTime copy for MKV/WebM. Naming, the output
         // folder and "replace original" always use the real source.
+        // The copies stay in the cache until this job is done with them.
+        let lease = ForeignMedia.Lease(req.sources)
+        defer { lease.release() }
         let media: URL
         do {
-            media = settings.kind == .image || settings.kind == .pdf ? primary : try await ForeignMedia.readableURL(for: primary)
+            media = settings.kind == .image || settings.kind == .pdf ? primary
+                : try await control.cancelling { try await ForeignMedia.readableURL(for: primary) }
         } catch let reason as UnsupportedReason {
             throw TranscodeError.unsupported(reason)
         }
@@ -76,8 +80,11 @@ public enum JobRunner {
         let folder = req.destination.replaceOriginal ? primary.deletingLastPathComponent() : req.destination.folder
         try AtomicOutput.checkWritable(folder)
 
+        // Several sources (merge, PDF) have no single original to replace: they're saved under the usual name.
+        let replaces = req.destination.replaceOriginal && req.sources.count == 1
+
         func desiredURL(ext: String, width: Int? = nil, height: Int? = nil, codec: String? = nil) -> URL {
-            let name = NamingTemplate.render(req.destination.replaceOriginal ? "{name}.transcode-new" : req.destination.template,
+            let name = NamingTemplate.render(replaces ? "{name}.transcode-new" : req.destination.template,
                                              .init(name: base, preset: req.preset.name, width: width, height: height, codec: codec))
             return NamingTemplate.uniqueURL(folder: folder, base: name, ext: ext, avoid: primary)
         }
@@ -86,9 +93,18 @@ public enum JobRunner {
                     target: Int64?, summaryPrefix: String) throws -> JobResult {
             try control.checkpoint()
             var final = try AtomicOutput.commit(partial: partial, to: desired, source: primary)
-            if req.destination.replaceOriginal, req.sources.count == 1 {
-                final = try AtomicOutput.replaceOriginal(source: primary, with: final)
-                log.write("Original moved to the Trash")
+            var keptOriginal = false
+            if replaces {
+                do {
+                    final = try AtomicOutput.replaceOriginal(source: primary, with: final)
+                    log.write("Original moved to the Trash")
+                } catch {
+                    // Some disks (network shares) have no Trash. Keep both files rather than failing a finished conversion.
+                    keptOriginal = true
+                    log.write("Original kept, it couldn't be moved to the Trash: \(error.localizedDescription)")
+                    let name = NamingTemplate.render(req.destination.template, .init(name: base, preset: req.preset.name))
+                    final = try AtomicOutput.commit(partial: final, to: NamingTemplate.uniqueURL(folder: folder, base: name, ext: desired.pathExtension, avoid: primary), source: primary)
+                }
             }
             let elapsed = ProcessInfo.processInfo.systemUptime - started
             let sourceBytes = req.sources.reduce(Int64(0)) { $0 + fileSize($1) }
@@ -97,12 +113,13 @@ public enum JobRunner {
                 let mb = String(format: "%.1f MB", Double(bytes) / 1_000_000)
                 let tmb = formatMB(target)
                 summary = bytes <= target ? "Landed at \(mb) — under your \(tmb) target." : "Landed at \(mb), just over your \(tmb) target."
-            } else if sourceBytes > 0 && !req.destination.replaceOriginal {
+            } else if sourceBytes > 0 && !replaces {
                 let ratio = Double(bytes) / Double(sourceBytes)
                 let pct = Int((abs(1 - ratio) * 100).rounded())
                 let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
                 summary = ratio <= 1 ? "\(size) · \(pct)% smaller" : "\(size) · \(pct)% larger"
             }
+            if keptOriginal { summary = [summary, "original kept, it couldn't be moved to the Trash"].filter { !$0.isEmpty }.joined(separator: " · ") }
             return JobResult(outputURL: final, outputBytes: fileSize(final) > 0 ? fileSize(final) : bytes, elapsed: elapsed,
                              mediaDuration: mediaDuration, encoderID: stats?.encoderID, usedHardwareEncoder: stats?.usedHardware,
                              averageFPS: stats.map { $0.elapsed > 0 ? Double($0.frames) / $0.elapsed : 0 } ?? 0,
@@ -129,7 +146,7 @@ public enum JobRunner {
             let desired = desiredURL(ext: "pdf")
             let partial = partialURL(desired)
             defer { AtomicOutput.discard(partial: partial) }
-            let bytes = try ImagePipeline.makePDF(from: req.sources, to: partial, settings: settings)
+            let bytes = try ImagePipeline.makePDF(from: req.sources, to: partial, settings: settings, control: control)
             log.write("PDF from \(req.sources.count) images, \(bytes) bytes")
             return try finish(partial: partial, desired: desired, bytes: bytes, mediaDuration: 0, stats: nil, passes: 1,
                               target: nil, summaryPrefix: "\(req.sources.count) pages")
@@ -192,7 +209,7 @@ public enum JobRunner {
                 var infos: [MediaInfo] = []
                 var readable: [URL] = []
                 for url in req.sources {
-                    infos.append(try await analyzeOrThrow(url, sidecars: []))
+                    infos.append(try await control.cancelling { try await analyzeOrThrow(url, sidecars: []) })
                     readable.append(try await ForeignMedia.readableURL(for: url)) // analysed above, so already prepared
                 }
                 let merged = try await MergeBuilder.build(sources: readable, infos: infos)
@@ -306,7 +323,7 @@ public enum JobRunner {
                 guard plan.container.needsRewrap else { return }
                 // AVFoundation and AudioFile go by the extension, so read from a properly named copy.
                 let token = UUID().uuidString
-                let named = folder.appendingPathComponent(".\(token).\(plan.container.intermediate.fileExtension)")
+                let named = folder.appendingPathComponent(".\(token).transcode-partial.\(plan.container.intermediate.fileExtension)")
                 let out = folder.appendingPathComponent(".\(token).transcode-partial")
                 try FileManager.default.moveItem(at: file, to: named)
                 defer {
@@ -334,12 +351,23 @@ public enum JobRunner {
                                       stats: stats, passes: passes, target: settings.targetSize?.bytes, summaryPrefix: plan.summary)
                 }
                 var finals: [URL] = []
-                let base = desired.deletingPathExtension().lastPathComponent
-                for (i, part) in parts.enumerated() {
-                    try control.checkpoint()
-                    try await rewrap(part)
-                    let want = NamingTemplate.uniqueURL(folder: folder, base: "\(base) (Part \(i + 1))", ext: plan.container.fileExtension, avoid: primary)
-                    finals.append(try AtomicOutput.commit(partial: part, to: want, source: primary))
+                var base = desired.deletingPathExtension().lastPathComponent
+                if replaces {
+                    // Parts never replace the original, so they get the usual name, not the temporary one.
+                    base = NamingTemplate.render(req.destination.template, .init(name: primary.deletingPathExtension().lastPathComponent, preset: req.preset.name,
+                                                                                 width: outW, height: outH, codec: plan.video?.codec.shortName))
+                }
+                do {
+                    for (i, part) in parts.enumerated() {
+                        try control.checkpoint()
+                        try await rewrap(part)
+                        let want = NamingTemplate.uniqueURL(folder: folder, base: "\(base) (Part \(i + 1))", ext: plan.container.fileExtension, avoid: primary)
+                        finals.append(try AtomicOutput.commit(partial: part, to: want, source: primary))
+                    }
+                } catch {
+                    // A cancelled or failed split mustn't leave half of its parts looking like a finished one.
+                    finals.forEach { try? FileManager.default.removeItem(at: $0) }
+                    throw error
                 }
                 log.write("Split into \(finals.count) parts")
                 let total = finals.reduce(Int64(0)) { $0 + fileSize($1) }
@@ -371,13 +399,13 @@ public enum JobRunner {
     static func splitParts(_ partial: URL, rule: MediaSplitter.Rule, container: ContainerFormat, folder: URL,
                            control: JobControl) async throws -> [URL] {
         let token = UUID().uuidString
-        let named = folder.appendingPathComponent(".\(token).\(container.fileExtension)")
+        let named = folder.appendingPathComponent(".\(token).transcode-partial.\(container.fileExtension)")
         try? FileManager.default.removeItem(at: named)
         try FileManager.default.moveItem(at: partial, to: named)
         defer { try? FileManager.default.moveItem(at: named, to: partial) }
         let ext = container.fileExtension
         return try await MediaSplitter.split(named, rule: rule, partURL: { i, _ in
-            folder.appendingPathComponent(".\(token)-part\(i + 1).\(ext)")
+            folder.appendingPathComponent(".\(token)-part\(i + 1).transcode-partial.\(ext)")
         }, control: control)
     }
 

@@ -1,5 +1,37 @@
 # Changelog
 
+## 5.1.1 — 2026-12-24
+
+- Damaged or malicious videos can no longer crash Transcode or fill up memory.
+- MKV files that are very large, or whose sound ends early, now open.
+- Adding several MKV files at once works every time.
+- Two images with the same name but different types no longer overwrite each other's result.
+- Animated HEIC and PNG exports use far less memory.
+
+## 5.1.0 — 2026-12-23
+
+- Each file being converted now has one clear progress bar, with the time left and percentage beside it. The extra rings and bars are gone.
+- Audio files without cover art show their waveform.
+- The side panel keeps the file's picture while it converts, with Pause and Skip right below it.
+- With several files, the top bar counts how many are done.
+- The Queue is tidier: cards line up, and repeated buttons and marks are gone.
+- Resume now appears in the top bar when you paused every file one by one.
+
+## 5.0.0 — 2026-12-19
+
+- A new dark studio look: flat charcoal panes, a black status display and a green Convert button. Transcode is now always dark.
+- Files are framed by kind: green for video, blue for audio, purple for pictures.
+- The start screen shows the three steps in one clear panel that fits small windows.
+- Everything is where it was: same layout, same controls, same shortcuts.
+
+## 4.0.0 — 2026-12-17
+
+- New native Mac design with Liquid Glass, in light and dark mode.
+- Each file shows what it is now, what it becomes, and where the new file is saved.
+- A side panel shows a file's details, or lets you change its settings with Edit.
+- Finished and Presets screens, both with search.
+- Settings has a sidebar and search, and the About window is new.
+
 ## 3.2.0 — 2026-11-14
 
 - Settings is rebuilt: a clean window with sections down the side and every option in clear rows. Close it with Esc, ⌘W or the × key.

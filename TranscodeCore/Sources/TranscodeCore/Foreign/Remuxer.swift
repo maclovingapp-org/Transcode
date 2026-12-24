@@ -22,10 +22,17 @@ final class Remuxer {
     private let demuxer: ForeignDemuxer
     private let output: URL
     private var notes: [String] = []
+    /// Opens the file a second time, to find out whether a track that has run dry has anything left.
+    private let reopen: (() throws -> ForeignDemuxer)?
+    private let maxQueuedBytes: Int
+    private let maxQueuedSamples: Int
 
-    init(demuxer: ForeignDemuxer, output: URL) {
+    init(demuxer: ForeignDemuxer, output: URL, maxQueuedBytes: Int = 256 << 20, maxQueuedSamples: Int = 4000, reopen: (() throws -> ForeignDemuxer)? = nil) {
         self.demuxer = demuxer
         self.output = output
+        self.maxQueuedBytes = maxQueuedBytes
+        self.maxQueuedSamples = maxQueuedSamples
+        self.reopen = reopen
     }
 
     // MARK: - Track plumbing
@@ -38,6 +45,8 @@ final class Remuxer {
         /// All of this lane's samples are queued up front (chapters): finish as soon as they're written, or the
         /// writer would hold the other tracks back waiting for more.
         var complete = false
+        /// Packets of this track read so far.
+        var packets = 0
         /// Latest presentation end appended, in seconds (for subtitle gap filling).
         var appendedUntil: Double = 0
         init(track: ForeignTrack, input: AVAssetWriterInput) {
@@ -92,6 +101,8 @@ final class Remuxer {
         var delayFrames: Int64 = 0
         /// Session start in frames; decoded audio before it is dropped.
         var firstFrame: Int64 = 0
+        /// The decoder has handed over its last samples.
+        var drained = false
         init(track: ForeignTrack, input: AVAssetWriterInput, format: CMAudioFormatDescription, spec: ForeignCodecs.Audio, decoder: AudioDecoder?) {
             self.format = format
             self.spec = spec
@@ -145,7 +156,8 @@ final class Remuxer {
         var delays: [Int: Int64] = [:]
         for n in reordering {
             let pts = preroll.filter { $0.track == n }.map(\.pts)
-            let d = zip(pts.sorted(), pts).map { $0 - $1 }.max() ?? 0
+            // Real reorder delays are a few frames; a timestamp jump must not push the whole movie later.
+            let d = min(zip(pts.sorted(), pts).map { $0 - $1 }.max() ?? 0, 10_000_000_000)
             let frame = tracks.first { $0.number == n }?.defaultDuration ?? 33_333_333
             delays[n] = d > 0 ? d + frame / 4 : 0 // a little headroom for irregular timestamps
         }
@@ -171,7 +183,7 @@ final class Remuxer {
             case .success(let v):
                 let input = AVAssetWriterInput(mediaType: .video, outputSettings: nil, sourceFormatHint: v.format)
                 input.expectsMediaDataInRealTime = false
-                if let lang = t.language { input.languageCode = lang }
+                if let lang = Self.languageCode(t) { input.languageCode = lang }
                 guard writer.canAdd(input) else { failures.append(describe(t)); continue }
                 writer.add(input)
                 let lane = VideoLane(track: t, input: input, format: v.format, reorders: v.reorders, delay: delays[t.number])
@@ -221,7 +233,7 @@ final class Remuxer {
                 guard let fd = TX3G.formatDescription(width: size.w, height: size.h) else { continue }
                 let input = AVAssetWriterInput(mediaType: .subtitle, outputSettings: nil, sourceFormatHint: fd)
                 input.expectsMediaDataInRealTime = false
-                if let lang = t.language { input.languageCode = lang }
+                if let lang = Self.languageCode(t) { input.languageCode = lang }
                 guard writer.canAdd(input) else { continue }
                 writer.add(input)
                 let lane = TextLane(track: t, input: input, format: fd, kind: kind)
@@ -270,16 +282,18 @@ final class Remuxer {
         var eof = false
         var packetsSinceProgress = 0
         var stalledSince: Date?
+        var totals: [Int: Int]? // packets per track in the whole file, counted only if the writer gets stuck
         var mediaTime = 0.0 // furthest media presentation time queued, seconds
 
-        func route(_ p: ForeignPacket) {
+        func route(_ p: ForeignPacket) throws {
             guard let lane = lanes[p.track] else { return }
+            lane.packets += 1
             let rel = p.pts - origin
             switch lane {
             case let v as VideoLane:
                 enqueueVideo(p, rel: rel, lane: v)
             case let a as AudioLane:
-                enqueueAudio(p, rel: rel, lane: a)
+                try enqueueAudio(p, rel: rel, lane: a)
             case let s as TextLane:
                 enqueueText(p, rel: rel, lane: s)
             default: break
@@ -287,7 +301,7 @@ final class Remuxer {
             if lane is VideoLane || lane is AudioLane { mediaTime = max(mediaTime, Double(rel) / 1e9) }
         }
 
-        for p in preroll { route(p) }
+        for p in preroll { try route(p) }
         preroll.removeAll()
 
         while true {
@@ -324,17 +338,25 @@ final class Remuxer {
             if allLanes.allSatisfy(\.finished) { break }
 
             let pendingCount = allLanes.reduce(0) { $0 + $1.queue.count }
+            // Frame counts alone would let 4K ProRes queue up gigabytes.
+            let queuedBytes = videoLanes.reduce(0) { $0 + $1.queue.reduce(0) { $0 + CMSampleBufferGetTotalSampleSize($1) } }
+            // A badly interleaved file may need more than usual, once it's known that the missing track does go on.
+            let roomy = queuedBytes < (totals == nil ? maxQueuedBytes : maxQueuedBytes * 8)
             if progressed { stalledSince = nil }
-            if !eof, pendingCount < 256 || (!progressed && pendingCount < 4000) {
+            // After a long gap one track can hold hours of silence while the writer waits for the other.
+            let starved = !progressed && roomy && (videoLanes + audioLanes).contains { $0.queue.isEmpty }
+            if !eof, (pendingCount < 256 && roomy) || (!progressed && pendingCount < maxQueuedSamples) || starved {
                 // Read more: either something is waiting for data, or nothing could be appended yet.
                 var read = 0
-                while read < 64, let p = try demuxer.nextPacket() {
-                    route(p)
+                var readBytes = 0
+                while read < 64, readBytes < maxQueuedBytes / 4 {
+                    guard let p = try demuxer.nextPacket() else { eof = true; break }
+                    readBytes += p.frames.reduce(0) { $0 + $1.count }
+                    try route(p)
                     read += 1
                 }
-                if read < 64 {
-                    eof = true
-                    flush(videoLanes: videoLanes, audioLanes: audioLanes, textLanes: textLanes, duration: duration, mediaTime: mediaTime)
+                if eof {
+                    try flush(videoLanes: videoLanes, audioLanes: audioLanes, textLanes: textLanes, duration: duration, mediaTime: mediaTime)
                 }
                 packetsSinceProgress += read
                 if packetsSinceProgress > 200 {
@@ -345,6 +367,17 @@ final class Remuxer {
                 // The writer is busy (or waiting on a track that has run dry); give it a moment.
                 let since = stalledSince ?? Date()
                 stalledSince = since
+                // The writer holds everything back for a track that has run dry. If that track is over (sound that ends
+                // long before the picture), say so; reading on until the end of the file could take gigabytes.
+                let dry = (videoLanes + audioLanes).filter { !$0.finished && !$0.complete && $0.queue.isEmpty }
+                if let reopen, !dry.isEmpty, totals != nil || Date().timeIntervalSince(since) > 0.5 {
+                    if totals == nil { totals = try Self.countPackets(reopen(), isCancelled: isCancelled) }
+                    for lane in dry where lane.packets >= totals?[lane.track.number] ?? 0 {
+                        if let audio = lane as? AudioLane { try drain(audio) }
+                        lane.complete = true
+                        stalledSince = nil
+                    }
+                }
                 if Date().timeIntervalSince(since) > 20 { throw Failure.writer("the tracks are too far out of step to interleave") }
                 usleep(500)
             }
@@ -364,7 +397,7 @@ final class Remuxer {
         func add(_ fd: CMAudioFormatDescription, decoder: AudioDecoder?, settings: [String: Any]? = nil) -> AudioLane? {
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: settings, sourceFormatHint: fd)
             input.expectsMediaDataInRealTime = false
-            if let lang = t.language { input.languageCode = lang }
+            if let lang = Self.languageCode(t) { input.languageCode = lang }
             guard writer.canAdd(input) else { return nil }
             writer.add(input)
             return AudioLane(track: t, input: input, format: fd, spec: spec, decoder: decoder)
@@ -385,7 +418,8 @@ final class Remuxer {
             AVNumberOfChannelsKey: channels, AVEncoderBitDepthHintKey: 24,
             AVChannelLayoutKey: Data(bytes: &layout, count: MemoryLayout<AudioChannelLayout>.size),
         ]
-        let lane = (channels <= 8 ? add(fd, decoder: decoder, settings: alac) : nil) ?? add(fd, decoder: decoder)
+        // AVFoundation raises an exception (and the app with it) for ALAC outside 8 to 192 kHz: keep those as PCM.
+        let lane = (channels <= 8 && (8000...192_000).contains(decoder.output.mSampleRate) ? add(fd, decoder: decoder, settings: alac) : nil) ?? add(fd, decoder: decoder)
         // Opus pre-skip, if the decoder doesn't already drop it.
         if spec.asbd.mFormatID == kAudioFormatOpus, !decoder.trimsPriming {
             lane?.delayFrames = Int64(t.codecPrivate.map { $0.count >= 12 ? Int($0[$0.startIndex + 10]) | Int($0[$0.startIndex + 11]) << 8 : 0 } ?? 0)
@@ -412,6 +446,12 @@ final class Remuxer {
                                                   magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &fd)
         }
         return status == noErr ? fd : nil
+    }
+
+    /// AVFoundation only takes three-letter codes; files can hold anything.
+    private static func languageCode(_ t: ForeignTrack) -> String? {
+        guard let c = t.language, c.utf8.count == 3, c.utf8.allSatisfy({ (97...122).contains($0) }) else { return nil }
+        return c
     }
 
     static func defaultLayout(_ channels: UInt32) -> AudioChannelLayoutTag {
@@ -455,19 +495,22 @@ final class Remuxer {
         lane.queue.append(s)
     }
 
-    private func enqueueAudio(_ p: ForeignPacket, rel: Int64, lane: AudioLane) {
+    private func enqueueAudio(_ p: ForeignPacket, rel: Int64, lane: AudioLane) throws {
         let rate = lane.rate
         if let decoder = lane.decoder {
             var pcm = Data()
             let id = lane.spec.asbd.mFormatID
             let isMPEG = id == kAudioFormatMPEGLayer1 || id == kAudioFormatMPEGLayer2 || id == kAudioFormatMPEGLayer3
-            let packets = isMPEG ? p.frames.flatMap { f in MPEGAudio.split(f).isEmpty ? [f] : MPEGAudio.split(f) } : p.frames
+            let packets = isMPEG ? p.frames.flatMap { f in
+                let parts = MPEGAudio.split(f)
+                return parts.isEmpty ? [f] : parts
+            } : p.frames
             for f in packets { pcm.append(decoder.decode(f)) }
             if let pad = p.discardPadding, pad > 0 {
                 let drop = Int(Double(pad) / 1e9 * rate) * Int(decoder.output.mBytesPerFrame)
                 if drop > 0 { pcm.removeLast(min(drop, pcm.count)) }
             }
-            appendPCM(pcm, rel: p.continuous && lane.nextFrame != nil ? nil : rel, lane: lane)
+            try appendPCM(pcm, rel: p.continuous && lane.nextFrame != nil ? nil : rel, lane: lane)
             return
         }
         let scale = CMTimeScale(rate.rounded())
@@ -479,7 +522,7 @@ final class Remuxer {
     /// Places decoded audio on the timeline. It's written contiguously, but follows the container's timestamps
     /// whenever they move more than 10 ms away (recorders that drop or overlap audio), the way players do: gaps are
     /// filled with silence, overlaps trimmed. `rel` nil = continue where the last chunk ended (decoder tail).
-    private func appendPCM(_ pcm: Data, rel: Int64?, lane: AudioLane) {
+    private func appendPCM(_ pcm: Data, rel: Int64?, lane: AudioLane) throws {
         guard let decoder = lane.decoder, !pcm.isEmpty else { return }
         var pcm = pcm
         let bpf = Int(decoder.output.mBytesPerFrame)
@@ -491,7 +534,7 @@ final class Remuxer {
             if abs(drift) <= tolerance {
                 start = next
             } else if drift > 0 {
-                appendSilence(frames: drift, at: next, lane: lane, decoder: decoder)
+                try appendSilence(frames: drift, at: next, lane: lane, decoder: decoder)
             } else {
                 let drop = Int(min(-drift, Int64(pcm.count / bpf)))
                 pcm.removeFirst(drop * bpf)
@@ -510,14 +553,16 @@ final class Remuxer {
         }
     }
 
-    private func appendSilence(frames: Int64, at start: Int64, lane: AudioLane, decoder: AudioDecoder) {
+    private func appendSilence(frames: Int64, at start: Int64, lane: AudioLane, decoder: AudioDecoder) throws {
+        // A damaged timestamp can ask for years of silence.
+        guard Double(frames) / lane.rate <= Self.maxSilence else { throw Failure.writer("the audio timestamps jump by more than a day") }
         let scale = CMTimeScale(lane.rate.rounded())
+        let second = Self.block([Data(count: Int(lane.rate) * Int(decoder.output.mBytesPerFrame))]) // shared by every buffer
         var position = start
         var remaining = frames
         while remaining > 0 {
             let n = min(remaining, Int64(lane.rate)) // at most a second per buffer
-            let silence = Data(count: Int(n) * Int(decoder.output.mBytesPerFrame))
-            if let s = Self.audioSample([silence], format: lane.format, pts: CMTime(value: position, timescale: scale), asbd: decoder.output) {
+            if let second, let s = Self.pcmSample(second, frames: Int(n), format: lane.format, pts: CMTime(value: position, timescale: scale), asbd: decoder.output) {
                 lane.queue.append(s)
             }
             position += n
@@ -541,15 +586,12 @@ final class Remuxer {
         }
     }
 
-    private func flush(videoLanes: [VideoLane], audioLanes: [AudioLane], textLanes: [TextLane], duration: Double?, mediaTime: Double) {
+    private func flush(videoLanes: [VideoLane], audioLanes: [AudioLane], textLanes: [TextLane], duration: Double?, mediaTime: Double) throws {
         for v in videoLanes {
             for (it, dts) in v.reorder?.flush() ?? [] { appendVideo(it, dts: dts, lane: v) }
         }
         for a in audioLanes {
-            if let d = a.decoder {
-                let tail = d.finish()
-                if !tail.isEmpty { appendPCM(tail, rel: nil, lane: a) }
-            }
+            try drain(a)
         }
         let end = max(duration ?? 0, mediaTime)
         for s in textLanes where end > s.appendedUntil + 0.01 {
@@ -558,6 +600,23 @@ final class Remuxer {
                 s.appendedUntil = end
             }
         }
+    }
+
+    /// Queues the last samples the decoder still holds.
+    private func drain(_ lane: AudioLane) throws {
+        guard let decoder = lane.decoder, !lane.drained else { return }
+        lane.drained = true
+        let tail = decoder.finish()
+        if !tail.isEmpty { try appendPCM(tail, rel: nil, lane: lane) }
+    }
+
+    private static func countPackets(_ demuxer: ForeignDemuxer, isCancelled: () -> Bool) throws -> [Int: Int] {
+        var counts: [Int: Int] = [:]
+        while let p = try demuxer.nextPacket() {
+            counts[p.track, default: 0] += 1
+            if isCancelled() { throw Failure.cancelled }
+        }
+        return counts
     }
 
     // MARK: - Helpers
@@ -579,6 +638,9 @@ final class Remuxer {
         return q * Int64(timescale) + (r * Int64(timescale) + 500_000_000) / 1_000_000_000
     }
 
+    /// Longest gap in the audio that's filled with silence, in seconds.
+    static let maxSilence = 86_400.0
+
     static func time(_ seconds: Double) -> CMTime { CMTime(seconds: seconds, preferredTimescale: 1000) }
 
     static func block(_ parts: [Data]) -> CMBlockBuffer? {
@@ -590,7 +652,7 @@ final class Remuxer {
                                                  dataLength: total, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block) == noErr,
               let block else { return nil }
         var offset = 0
-        for part in parts {
+        for part in parts where !part.isEmpty {
             let ok = part.withUnsafeBytes { raw in
                 CMBlockBufferReplaceDataBytes(with: raw.baseAddress!, blockBuffer: block, offsetIntoDestination: offset, dataLength: raw.count) == noErr
             }
@@ -613,6 +675,20 @@ final class Remuxer {
             CFDictionarySetValue(dict, Unmanaged.passUnretained(kCMSampleAttachmentKey_NotSync).toOpaque(),
                                  Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
         }
+        return sample
+    }
+
+    /// `frames` frames of interleaved PCM from the start of `block`, which isn't copied.
+    static func pcmSample(_ block: CMBlockBuffer, frames: Int, format: CMAudioFormatDescription, pts: CMTime, asbd: AudioStreamBasicDescription) -> CMSampleBuffer? {
+        var part: CMBlockBuffer?
+        guard CMBlockBufferCreateWithBufferReference(allocator: nil, referenceBuffer: block, offsetToData: 0,
+                                                     dataLength: frames * Int(asbd.mBytesPerFrame), flags: 0, blockBufferOut: &part) == noErr,
+              let part else { return nil }
+        var sample: CMSampleBuffer?
+        guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: part, formatDescription: format,
+                                                                   sampleCount: frames, presentationTimeStamp: pts,
+                                                                   packetDescriptions: nil, sampleBufferOut: &sample) == noErr
+        else { return nil }
         return sample
     }
 
@@ -715,7 +791,7 @@ final class AudioDecoder {
                                               mChannelsPerFrame: channels, mBitsPerChannel: 32, mReserved: 0)
         var conv: AudioConverterRef?
         guard AudioConverterNew(&inFormat, &out, &conv) == noErr, let conv else { return nil }
-        if let cookie {
+        if let cookie, !cookie.isEmpty {
             let st = cookie.withUnsafeBytes { raw in
                 AudioConverterSetProperty(conv, kAudioConverterDecompressionMagicCookie, UInt32(raw.count), raw.baseAddress!)
             }

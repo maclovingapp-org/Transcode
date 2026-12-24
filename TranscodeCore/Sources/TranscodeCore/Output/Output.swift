@@ -71,7 +71,13 @@ public enum NamingTemplate {
     public static func uniqueURL(folder: URL, base: String, ext: String, avoid: URL? = nil) -> URL {
         let fm = FileManager.default
         func candidate(_ n: Int) -> URL {
-            let name = n == 1 ? base : "\(base) (\(n))"
+            // File names are limited to 255 bytes; without this a long name only fails after the whole conversion.
+            let suffix = n == 1 ? "" : " (\(n))"
+            var short = base
+            // Accented letters are stored decomposed (é takes three bytes).
+            func bytes(_ s: String) -> Int { s.decomposedStringWithCanonicalMapping.utf8.count }
+            while short.count > 1, bytes(short) + suffix.utf8.count + bytes(ext) + 1 > 255 { short.removeLast() }
+            let name = short + suffix
             return ext.isEmpty ? folder.appendingPathComponent(name) : folder.appendingPathComponent(name).appendingPathExtension(ext)
         }
         var n = 1
@@ -85,9 +91,10 @@ public enum NamingTemplate {
 }
 
 public enum AtomicOutput {
-    /// Hidden partial file next to the destination: `.name.mp4.transcode-partial`.
+    /// Hidden partial file next to the destination. The name is unique, because two jobs running at once can want the
+    /// same output name (a.png and a.jpg both becoming a.heic) and must not write into each other's file.
     public static func partialURL(for final: URL) -> URL {
-        final.deletingLastPathComponent().appendingPathComponent(".\(final.lastPathComponent).transcode-partial")
+        final.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).transcode-partial")
     }
 
     /// Verifies we can create files in `folder` (sandbox or permissions). Throws `outputNotWritable`.
@@ -100,6 +107,22 @@ public enum AtomicOutput {
         }
     }
 
+    private static let moveLock = NSLock()
+
+    /// FileManager checks for an existing file and then renames, so two jobs finishing together can replace each other's
+    /// output. This asks the file system to refuse instead.
+    private static func moveWithoutReplacing(_ from: URL, to: URL) throws {
+        try moveLock.withLock {
+            let status = from.withUnsafeFileSystemRepresentation { a in
+                to.withUnsafeFileSystemRepresentation { b in a.flatMap { a in b.map { renamex_np(a, $0, UInt32(RENAME_EXCL)) } } ?? -1 }
+            }
+            if status == 0 { return }
+            if errno == EEXIST { throw CocoaError(.fileWriteFileExists) }
+            // Not every file system (some network shares) knows an exclusive rename.
+            try FileManager.default.moveItem(at: from, to: to)
+        }
+    }
+
     /// Moves the finished partial into place without ever overwriting an existing file.
     public static func commit(partial: URL, to desired: URL, source: URL?) throws -> URL {
         let fm = FileManager.default
@@ -109,11 +132,19 @@ public enum AtomicOutput {
                                              base: desired.deletingPathExtension().lastPathComponent,
                                              ext: desired.pathExtension, avoid: source)
         }
-        do {
-            try fm.moveItem(at: partial, to: final)
-        } catch {
-            try? fm.removeItem(at: partial)
-            throw TranscodeError.writerFailed(error.localizedDescription)
+        for attempt in 1... {
+            do {
+                try moveWithoutReplacing(partial, to: final)
+                return final
+            } catch CocoaError.fileWriteFileExists where attempt < 100 {
+                // Another job took the name since the check: use the next free one.
+                final = NamingTemplate.uniqueURL(folder: desired.deletingLastPathComponent(),
+                                                 base: desired.deletingPathExtension().lastPathComponent,
+                                                 ext: desired.pathExtension, avoid: source)
+            } catch {
+                try? fm.removeItem(at: partial)
+                throw TranscodeError.writerFailed(error.localizedDescription)
+            }
         }
         return final
     }
@@ -139,7 +170,8 @@ public enum AtomicOutput {
         }
     }
 
-    /// Replace-original flow: trash the source, then give the output the source's base name.
+    /// Replace-original flow: trash the source, then give the output the source's base name. If the second step fails,
+    /// the source comes back out of the Trash.
     public static func replaceOriginal(source: URL, with output: URL) throws -> URL {
         let fm = FileManager.default
         var trashed: NSURL?
@@ -148,7 +180,12 @@ public enum AtomicOutput {
         let final = fm.fileExists(atPath: target.path)
             ? NamingTemplate.uniqueURL(folder: target.deletingLastPathComponent(), base: target.deletingPathExtension().lastPathComponent, ext: target.pathExtension)
             : target
-        try fm.moveItem(at: output, to: final)
+        do {
+            try fm.moveItem(at: output, to: final)
+        } catch {
+            if let trashed = trashed as URL? { try? fm.moveItem(at: trashed, to: source) }
+            throw error
+        }
         return final
     }
 }

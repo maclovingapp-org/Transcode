@@ -1,3 +1,4 @@
+import Compression
 import Foundation
 
 /// Matroska / WebM demuxer (MKV, MKA, WebM, MK3D).
@@ -124,7 +125,7 @@ final class MatroskaDemuxer: ForeignDemuxer {
 
         // EBML header.
         guard let (id, size) = try readHeader(), id == ID.ebml, let size else { throw DemuxError.notRecognized }
-        let header = try src.read(Int(size))
+        let header = try src.read(Int(min(size, 1 << 20)))
         let docType = Self.children(header).first { $0.id == ID.docType }.map { Self.string($0.data) } ?? "matroska"
         guard docType == "matroska" || docType == "webm" else { throw DemuxError.notRecognized }
         formatName = docType == "webm" ? "WebM" : "Matroska"
@@ -159,7 +160,7 @@ final class MatroskaDemuxer: ForeignDemuxer {
                 for seek in Self.children(payload) where seek.id == ID.seek {
                     let kids = Self.children(seek.data)
                     guard let target = kids.first(where: { $0.id == ID.seekID }).map({ UInt32(truncatingIfNeeded: Self.uint($0.data)) }),
-                          let pos = kids.first(where: { $0.id == ID.seekPosition }).map({ Int64(Self.uint($0.data)) })
+                          let pos = kids.first(where: { $0.id == ID.seekPosition }).map({ Self.time($0.data) })
                     else { continue }
                     seekTargets[target] = segmentStart + pos
                 }
@@ -169,7 +170,7 @@ final class MatroskaDemuxer: ForeignDemuxer {
         }
         // Elements that sit after the Clusters (chapters written last, rare Tracks-after-Cluster files).
         for id in [ID.info, ID.tracks, ID.chapters] where !parsed.contains(id) {
-            guard let pos = seekTargets[id], pos < src.size else { continue }
+            guard let pos = seekTargets[id], pos >= segmentStart, pos < src.size else { continue }
             src.seek(to: pos)
             if let (found, size) = try? readHeader(), found == id, let size {
                 if let payload = try? src.read(Int(min(size, 64 << 20))) { parseTopLevel(id, payload) }
@@ -194,13 +195,16 @@ final class MatroskaDemuxer: ForeignDemuxer {
         var rawDuration: Double?
         for e in Self.children(data) {
             switch e.id {
-            case ID.timestampScale: timestampScale = max(1, Int64(Self.uint(e.data)))
+            case ID.timestampScale: timestampScale = max(1, Self.time(e.data))
             case ID.duration: rawDuration = Self.float(e.data)
             case ID.title: title = Self.string(e.data)
             default: break
             }
         }
-        if let rawDuration, rawDuration > 0 { duration = rawDuration * Double(timestampScale) / 1e9 }
+        if let rawDuration, rawDuration > 0 {
+            let seconds = rawDuration * Double(timestampScale) / 1e9
+            if seconds.isFinite, seconds < ForeignPacket.maxSeconds { duration = seconds }
+        }
     }
 
     private func parseTracks(_ data: Data) {
@@ -210,7 +214,7 @@ final class MatroskaDemuxer: ForeignDemuxer {
             var bcp47: String?
             for e in Self.children(entry.data) {
                 switch e.id {
-                case ID.trackNumber: t.number = Int(Self.uint(e.data))
+                case ID.trackNumber: t.number = Self.int32(e.data)
                 case ID.trackType:
                     switch Self.uint(e.data) {
                     case 1: t.kind = .video
@@ -221,13 +225,15 @@ final class MatroskaDemuxer: ForeignDemuxer {
                 case ID.flagEnabled: t.isEnabled = Self.uint(e.data) != 0
                 case ID.flagDefault: t.isDefault = Self.uint(e.data) != 0
                 case ID.flagForced: t.isForced = Self.uint(e.data) != 0
-                case ID.defaultDuration: t.defaultDuration = Int64(Self.uint(e.data))
+                case ID.defaultDuration:
+                    let ns = Self.time(e.data)
+                    t.defaultDuration = ns > 0 && ns <= ForeignPacket.maxDuration ? ns : nil
                 case ID.name: t.name = Self.string(e.data)
                 case ID.language: lang = Self.string(e.data)
                 case ID.languageBCP47: bcp47 = Self.string(e.data)
                 case ID.codecID: t.codecID = Self.string(e.data)
                 case ID.codecPrivate: t.codecPrivate = e.data
-                case ID.codecDelay: t.codecDelay = Int64(Self.uint(e.data))
+                case ID.codecDelay: t.codecDelay = Self.time(e.data)
                 case ID.video: parseVideo(e.data, into: &t)
                 case ID.audio: parseAudio(e.data, into: &t)
                 case ID.contentEncodings: parseEncodings(e.data, into: &t)
@@ -238,7 +244,7 @@ final class MatroskaDemuxer: ForeignDemuxer {
                 lang = LanguageCodes.iso639_2(fromBCP47: primary) ?? lang
             }
             t.language = (lang == "und" || lang?.isEmpty == true) ? nil : lang.map(LanguageCodes.terminology)
-            guard t.number > 0 else { continue }
+            guard t.number > 0, tracksByNumber[t.number] == nil else { continue }
             tracks.append(t)
             tracksByNumber[t.number] = t
         }
@@ -248,20 +254,20 @@ final class MatroskaDemuxer: ForeignDemuxer {
         var unit = 0
         for e in Self.children(data) {
             switch e.id {
-            case ID.pixelWidth: t.width = Int(Self.uint(e.data))
-            case ID.pixelHeight: t.height = Int(Self.uint(e.data))
-            case ID.displayWidth: t.displayWidth = Int(Self.uint(e.data))
-            case ID.displayHeight: t.displayHeight = Int(Self.uint(e.data))
-            case ID.displayUnit: unit = Int(Self.uint(e.data))
+            case ID.pixelWidth: t.width = Self.int32(e.data)
+            case ID.pixelHeight: t.height = Self.int32(e.data)
+            case ID.displayWidth: t.displayWidth = Self.int32(e.data)
+            case ID.displayHeight: t.displayHeight = Self.int32(e.data)
+            case ID.displayUnit: unit = Self.int32(e.data)
             case ID.flagInterlaced: t.interlaced = Self.uint(e.data) == 1
-            case ID.cropTop: t.crop.top = Int(Self.uint(e.data))
-            case ID.cropBottom: t.crop.bottom = Int(Self.uint(e.data))
-            case ID.cropLeft: t.crop.left = Int(Self.uint(e.data))
-            case ID.cropRight: t.crop.right = Int(Self.uint(e.data))
+            case ID.cropTop: t.crop.top = Self.int32(e.data)
+            case ID.cropBottom: t.crop.bottom = Self.int32(e.data)
+            case ID.cropLeft: t.crop.left = Self.int32(e.data)
+            case ID.cropRight: t.crop.right = Self.int32(e.data)
             case ID.colour:
                 var c = ForeignTrack.Colour()
                 for k in Self.children(e.data) {
-                    let v = Int(Self.uint(k.data))
+                    let v = Self.int32(k.data)
                     switch k.id {
                     case ID.matrix: c.matrix = v
                     case ID.primaries: c.primaries = v
@@ -288,8 +294,8 @@ final class MatroskaDemuxer: ForeignDemuxer {
             switch e.id {
             case ID.samplingFrequency: t.sampleRate = Self.float(e.data)
             case ID.outputSamplingFrequency: t.outputSampleRate = Self.float(e.data)
-            case ID.channels: t.channels = Int(Self.uint(e.data))
-            case ID.bitDepth: t.bitDepth = Int(Self.uint(e.data))
+            case ID.channels: t.channels = Self.int32(e.data)
+            case ID.bitDepth: t.bitDepth = Self.int32(e.data)
             default: break
             }
         }
@@ -385,10 +391,11 @@ final class MatroskaDemuxer: ForeignDemuxer {
 
             guard let size else { return nil } // unknown size inside a cluster: give up gracefully
             if start + Int64(size) > src.size + 64 { return nil }
+            if size > Self.maxBlock { src.skip(size); continue }
             switch id {
             case ID.timestamp:
                 guard let d = try? src.read(Int(size)) else { return nil }
-                clusterTimestamp = Int64(Self.uint(d))
+                clusterTimestamp = Self.time(d)
             case ID.simpleBlock:
                 guard let d = try? src.read(Int(size)) else { return nil }
                 if let p = try parseBlock(d, simple: true, duration: nil, reference: false, discard: nil) { return p }
@@ -401,7 +408,7 @@ final class MatroskaDemuxer: ForeignDemuxer {
                 for e in Self.children(d) {
                     switch e.id {
                     case ID.block: block = e.data
-                    case ID.blockDuration: duration = Int64(Self.uint(e.data))
+                    case ID.blockDuration: duration = Self.time(e.data)
                     case ID.referenceBlock: hasReference = true
                     case ID.discardPadding: discard = Self.int(e.data)
                     default: break
@@ -420,7 +427,7 @@ final class MatroskaDemuxer: ForeignDemuxer {
         var c = ByteCursor(data)
         guard let (trackNum, _, _) = c.vint(keepMarker: false),
               let rawTC = c.uint(2), let flags = c.u8(),
-              let track = tracksByNumber[Int(trackNum)] else { return nil }
+              let track = tracksByNumber[Int(clamping: trackNum)] else { return nil }
         let relative = Int64(Int16(bitPattern: UInt16(rawTC)))
         let keyframe = simple ? (flags & 0x80) != 0 : !reference
 
@@ -444,11 +451,15 @@ final class MatroskaDemuxer: ForeignDemuxer {
                 }
             case 3: // EBML
                 guard let (first, _, _) = c.vint(keepMarker: false) else { return nil }
+                // Sizes must fit in the block, which also keeps the running sum far from overflowing.
+                guard first <= UInt64(c.remaining) else { return nil }
                 sizes.append(Int(first))
                 for _ in 0..<max(0, count - 2) {
                     guard let (raw, len, _) = c.vint(keepMarker: false) else { return nil }
                     let bias = (Int64(1) << (7 * len - 1)) - 1
-                    sizes.append(sizes[sizes.count - 1] + Int(Int64(raw) - bias))
+                    let next = sizes[sizes.count - 1] + Int(Int64(raw) - bias)
+                    guard next >= 0, next <= data.count else { return nil }
+                    sizes.append(next)
                 }
             default: // fixed
                 let each = c.remaining / count
@@ -465,9 +476,15 @@ final class MatroskaDemuxer: ForeignDemuxer {
 
         if let strip = track.strippedHeader { frames = frames.map { strip + $0 } }
         if track.zlibCompressed { frames = frames.compactMap(Self.inflate) }
+        frames.removeAll(where: \.isEmpty)
 
-        let pts = (clusterTimestamp + relative) * timestampScale
-        var dur = duration.map { $0 * timestampScale }
+        // A time no real file has means a damaged block: drop it.
+        let (pts, overflow) = (clusterTimestamp + relative).multipliedReportingOverflow(by: timestampScale)
+        guard !frames.isEmpty, !overflow, pts.magnitude <= UInt64(ForeignPacket.maxTime) else { return nil }
+        var dur = duration.flatMap { d -> Int64? in
+            let (ns, tooLong) = d.multipliedReportingOverflow(by: timestampScale)
+            return tooLong || ns > ForeignPacket.maxDuration ? nil : ns
+        }
         if dur == nil, let dd = track.defaultDuration { dur = dd * Int64(frames.count) }
         return ForeignPacket(track: track.number, pts: pts, duration: dur, keyframe: keyframe, frames: frames,
                              discardPadding: discard)
@@ -515,6 +532,12 @@ final class MatroskaDemuxer: ForeignDemuxer {
 
     static func uint(_ d: Data) -> UInt64 { d.prefix(8).reduce(0) { $0 << 8 | UInt64($1) } }
 
+    /// An unsigned element used as a time or tick count, kept well inside Int64 so sums can't overflow.
+    static func time(_ d: Data) -> Int64 { Int64(min(uint(d), UInt64(ForeignPacket.maxTime))) }
+
+    /// An unsigned element used as a size, count or code point.
+    static func int32(_ d: Data) -> Int { Int(min(uint(d), UInt64(Int32.max))) }
+
     static func int(_ d: Data) -> Int64 {
         guard let first = d.first else { return 0 }
         var v: Int64 = first & 0x80 != 0 ? -1 : 0
@@ -534,10 +557,31 @@ final class MatroskaDemuxer: ForeignDemuxer {
         String(decoding: d.prefix { $0 != 0 }, as: UTF8.self)
     }
 
+    /// Larger than any real compressed frame that a Matroska file stores with zlib.
+    static let maxInflatedFrame = 64 << 20
+    /// Larger than any real frame or audio block. Bigger ones are skipped instead of read into memory.
+    static let maxBlock: Int64 = 512 << 20
+
     static func inflate(_ d: Data) -> Data? {
         // Matroska stores zlib streams (2-byte header); NSData's .zlib is raw DEFLATE.
+        // Decoded in steps so a tiny block can't expand into gigabytes (a decompression bomb).
         guard d.count > 2 else { return nil }
-        return try? (Data(d.dropFirst(2)) as NSData).decompressed(using: .zlib) as Data
+        var out = Data()
+        do {
+            var offset = d.startIndex + 2
+            let filter = try InputFilter(.decompress, using: .zlib, bufferCapacity: 1 << 16) { n -> Data? in
+                let end = min(offset + n, d.endIndex)
+                defer { offset = end }
+                return offset < end ? Data(d[offset..<end]) : nil
+            }
+            while let chunk = try filter.readData(ofLength: 1 << 16), !chunk.isEmpty {
+                out.append(chunk)
+                if out.count > maxInflatedFrame { return nil }
+            }
+        } catch {
+            return nil
+        }
+        return out
     }
 }
 

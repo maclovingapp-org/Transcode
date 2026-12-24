@@ -1,14 +1,16 @@
-import ServiceManagement
+import AppKit
+import MaclovingAbout
 import SwiftUI
 import TranscodeCore
+import UniformTypeIdentifiers
 
-/// Settings, drawn as a deck in its own flat window: sections down the left, each section's settings as cards of
-/// rows on the right (what it is and why on the left, the control on the right). Opened with ⌘, ; closed with the
-/// × key, Esc or ⌘W.
+/// Settings: a window of its own with real window buttons, categories on the left (with search),
+/// and grouped native controls on the right.
 struct SettingsView: View {
     enum Pane: String, CaseIterable, Identifiable {
         case general = "General", performance = "Performance", presets = "Presets", notifications = "Notifications"
         case updates = "Updates", advanced = "Advanced", about = "About"
+
         var id: String { rawValue }
 
         var title: LocalizedStringKey {
@@ -23,206 +25,148 @@ struct SettingsView: View {
             }
         }
 
-        var subtitle: LocalizedStringKey {
+        var symbol: String {
             switch self {
-            case .general: "Where converted files go, what they're called, and what happens after."
-            case .performance: "How many files convert at once, and how Transcode treats power and heat."
-            case .presets: "Your own presets: import, export and delete them."
-            case .notifications: "A note when a batch finishes, only if you want one."
-            case .updates: "How Transcode keeps itself up to date."
-            case .advanced: "Logs, folder access and housekeeping."
-            case .about: "Version, privacy and credits."
+            case .general: "gearshape"
+            case .performance: "gauge.with.dots.needle.67percent"
+            case .presets: "slider.horizontal.3"
+            case .notifications: "bell.badge"
+            case .updates: "arrow.down.circle"
+            case .advanced: "wrench.and.screwdriver"
+            case .about: "info.circle"
             }
         }
 
-        var icon: String {
+        /// Words a search can match, beyond the title.
+        var keywords: String {
             switch self {
-            case .general: "folder"
-            case .performance: "speed-fast"
-            case .presets: "sliders"
-            case .notifications: "bell"
-            case .updates: "download"
-            case .advanced: "settings-cog"
-            case .about: "circle-info"
+            case .general: "save folder file name format default after batch finish sound awake sleep menu bar quick drop login"
+            case .performance: "speed files at the same time concurrency software encoding power battery low power heat hot cool thermal"
+            case .presets: "presets import export delete share my"
+            case .notifications: "notifications alert banner done"
+            case .updates: "updates automatic download beta check sparkle"
+            case .advanced: "logs folder access revoke capabilities thumbnails cache welcome guide onboarding reset"
+            case .about: "about version privacy credits acknowledgements licence license"
             }
         }
     }
 
     static let windowID = "settings"
-    static let size = CGSize(width: 900, height: 640)
+    static let size = CGSize(width: 780, height: 560)
 
     /// ⌘, and Settings… in the app menu.
     @MainActor static func show(_ model: AppModel, pane: Pane = .general) {
-        DeckAuxWindow.show(id: windowID, title: String(localized: "Settings"), size: size, padded: false) {
+        if let window = AuxWindow.window(id: windowID) {
+            NotificationCenter.default.post(name: .showSettingsPane, object: pane.rawValue)
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+            return
+        }
+        AuxWindow.show(id: windowID, title: String(localized: "Transcode Settings"), size: size, minSize: CGSize(width: 680, height: 440)) {
             SettingsView(initialPane: pane).environment(model)
         }
     }
 
     @Environment(AppModel.self) private var model
     @State private var pane: Pane
+    @State private var search = ""
+    @FocusState private var searchFocused: Bool
 
     init(initialPane: Pane = .general) {
         _pane = State(initialValue: initialPane)
     }
 
+    private var shownPanes: [Pane] {
+        let q = search.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return Pane.allCases }
+        return Pane.allCases.filter { $0.rawValue.localizedCaseInsensitiveContains(q) || $0.keywords.localizedCaseInsensitiveContains(q) }
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             sidebar
-            Rectangle().fill(Deck.line).frame(width: 1)
+                .frame(width: 200)
             VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(pane.title).font(Deck.display(26)).textCase(.uppercase).accessibilityAddTraits(.isHeader)
-                    Text(pane.subtitle).font(Deck.monoSmall).foregroundStyle(Deck.inkSecondary)
-                }
-                .padding(.horizontal, 32)
-                .padding(.top, 40)
-                .padding(.bottom, 18)
-                ScrollView {
-                    Group {
-                        switch pane {
-                        case .general: GeneralSettings()
-                        case .performance: PerformanceSettings()
-                        case .presets: PresetSettings()
-                        case .notifications: NotificationSettings()
-                        case .updates: UpdateSettings()
-                        case .advanced: AdvancedSettings()
-                        case .about: AboutSettings()
-                        }
+                Text(pane.title)
+                    .font(.title3.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, 28)
+                    .padding(.top, 18)
+                    .padding(.bottom, 4)
+                Group {
+                    switch pane {
+                    case .general: GeneralSettings()
+                    case .performance: PerformanceSettings()
+                    case .presets: PresetSettings()
+                    case .notifications: NotificationSettings()
+                    case .updates: UpdateSettings()
+                    case .advanced: AdvancedSettings()
+                    case .about: AboutSettings()
                     }
-                    .padding(.horizontal, 32)
-                    .padding(.bottom, 32)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
-                .scrollIndicators(.automatic)
+                .formStyle(.grouped)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Studio.canvas)
+            .padding(.leading, Metrics.paneGap)
+            .background(Studio.gap)
         }
-        .frame(width: Self.size.width, height: Self.size.height)
-        .background(Deck.body)
-        .foregroundStyle(Deck.ink)
-        .deckControls()
-        .onExitCommand { DeckAuxWindow.close(id: Self.windowID) }
-        .overlay {
-            if let alert = model.deckAlert {
-                DeckAlertView(alert: alert) { model.deckAlert = nil }.deckControls()
-            }
+        .ignoresSafeArea()
+        .studioSurface()
+        .appAlert(Binding(get: { model.alert }, set: { model.alert = $0 }))
+        .onReceive(NotificationCenter.default.publisher(for: .showSettingsPane)) { note in
+            if let raw = note.object as? String, let p = Pane(rawValue: raw) { pane = p }
         }
+        .onChange(of: search) {
+            if let first = shownPanes.first, !shownPanes.contains(pane) { pane = first }
+        }
+        .background { FindShortcut { searchFocused = true } }
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("SETTINGS")
-                .font(Deck.display(22))
-                .padding(.horizontal, 10)
-                .padding(.top, 52)
-                .padding(.bottom, 14)
-            ForEach(Array(Pane.allCases.enumerated()), id: \.element) { i, p in
-                let on = pane == p
-                Button { pane = p } label: {
-                    HStack(spacing: 10) {
-                        PixelIcon(p.icon)
-                        Text(p.title).font(.system(size: 13, weight: on ? .semibold : .regular, design: .monospaced))
-                        Spacer(minLength: 4)
-                        Text("⌘\(i + 1)").font(.system(size: 11, design: .monospaced)).opacity(0.6)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("Search", text: $search)
+                    .textFieldStyle(.plain)
+                    .focused($searchFocused)
+                    .onExitCommand { search = "" }
+                    .accessibilityLabel("Search settings")
+                if !search.isEmpty {
+                    Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear search")
+                }
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(Studio.well, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).inset(by: 0.5).stroke(searchFocused ? Studio.tint : Studio.hairline))
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(shownPanes) { p in
+                        SidebarRow(title: p.title, symbol: p.symbol, isSelected: p == pane) { pane = p }
                     }
-                    .padding(.horizontal, 10)
-                    .frame(height: 38)
-                    .foregroundStyle(on ? Deck.onInverse : Deck.ink)
-                    .background(on ? Deck.inverse : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
-                .accessibilityLabel(p.rawValue)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-            Spacer(minLength: 0)
-            Text("Version \(AppInfo.version)")
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(Deck.inkSecondary)
-                .padding(.horizontal, 10)
-                .padding(.bottom, 18)
-        }
-        .padding(.horizontal, 14)
-        .frame(width: 236)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Deck.keyRow)
-    }
-}
-
-// MARK: - Building blocks
-
-/// A titled card of settings rows.
-struct SettingsCard<Content: View>: View {
-    var title: LocalizedStringKey?
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let title { Text(title).deckCaption().padding(.leading, 4) }
-            VStack(alignment: .leading, spacing: 0) {
-                content
-            }
-            .background(Deck.panel.opacity(0.6), in: RoundedRectangle(cornerRadius: Deck.Size.radius, style: .continuous))
-        }
-        .padding(.bottom, 22)
-    }
-}
-
-/// One setting: what it is (and, if needed, one line on why) on the left, its control on the right.
-struct SettingsRow<Control: View>: View {
-    let title: Text
-    var detail: String?
-    var divider: Bool
-    let control: Control
-
-    init(title: LocalizedStringKey, detail: String? = nil, divider: Bool = true, @ViewBuilder control: () -> Control) {
-        self.title = Text(title)
-        self.detail = detail
-        self.divider = divider
-        self.control = control()
-    }
-
-    @_disfavoredOverload
-    init(title: String, detail: String? = nil, divider: Bool = true, @ViewBuilder control: () -> Control) {
-        self.title = Text(title)
-        self.detail = detail
-        self.divider = divider
-        self.control = control()
-    }
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 20) {
-            VStack(alignment: .leading, spacing: 4) {
-                title.font(.system(size: 13, weight: .medium, design: .monospaced))
-                if let detail {
-                    Text(detail)
-                        .font(.system(size: 11.5, design: .monospaced))
-                        .foregroundStyle(Deck.inkSecondary)
-                        .lineSpacing(2)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if shownPanes.isEmpty {
+                        Text("No settings match “\(search)”.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 10)
+                            .padding(.top, 6)
+                    }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            control
-                .frame(minWidth: 140, alignment: .trailing)
+            .scrollIndicators(.never)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 13)
-        .overlay(alignment: .bottom) {
-            if divider { Rectangle().fill(Deck.hairline).frame(height: 1).padding(.horizontal, 16) }
-        }
+        .padding(.horizontal, 12)
+        .padding(.top, Metrics.trafficLightsInset)
+        .padding(.bottom, 12)
     }
 }
 
-/// A switch on its own, for settings rows.
-private struct RowToggle: View {
-    @Binding var isOn: Bool
-    let label: LocalizedStringKey
-
-    var body: some View {
-        Toggle(label, isOn: $isOn).labelsHidden()
-    }
+extension Notification.Name {
+    static let showSettingsPane = Notification.Name("TranscodeShowSettingsPane")
 }
 
 // MARK: - General
@@ -232,70 +176,73 @@ private struct GeneralSettings: View {
 
     var body: some View {
         @Bindable var s = model.settings
-        VStack(alignment: .leading, spacing: 0) {
-            SettingsCard(title: "Saving") {
-                SettingsRow(title: "Save converted files", detail: SaveToChoice.detail(s.outputRule)) {
-                    DeckPicker("Save converted files", selection: $s.outputRule) {
-                        Text("Next to the original").tag(OutputRule.sameFolder)
-                        Text("In one folder").tag(OutputRule.fixedFolder)
-                        Text("Ask each time").tag(OutputRule.ask)
-                        Text("Replace the original").tag(OutputRule.replaceOriginal)
-                    }
-                    .labelsHidden()
+        Form {
+            Section("Saving") {
+                Picker("Save converted files", selection: $s.outputRule) {
+                    Text("Next to the original").tag(OutputRule.sameFolder)
+                    Text("In one folder").tag(OutputRule.fixedFolder)
+                    Text("Ask each time").tag(OutputRule.ask)
+                    Text("Replace the original").tag(OutputRule.replaceOriginal)
                 }
+                .onChange(of: s.outputRule) { model.queue.refreshAllSummaries() }
                 if s.outputRule == .fixedFolder {
-                    SettingsRow(title: "Folder", detail: s.fixedFolderPath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? String(localized: "None chosen yet")) {
-                        Button("Choose…") {
-                            Task {
-                                if let url = await model.folders.chooseFolder(message: String(localized: "Choose where converted files go.")) {
-                                    s.fixedFolderBookmark = FolderAccess.fileBookmark(url)
-                                    s.fixedFolderPath = url.path
+                    LabeledContent("Folder") {
+                        HStack {
+                            Text(s.fixedFolderPath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? String(localized: "None chosen yet"))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.head)
+                            Button("Choose…") {
+                                Task {
+                                    if let url = await model.folders.chooseFolder(message: String(localized: "Choose where converted files go.")) {
+                                        s.fixedFolderBookmark = FolderAccess.fileBookmark(url)
+                                        s.fixedFolderPath = url.path
+                                        model.queue.refreshAllSummaries()
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                SettingsRow(title: "File name",
-                            detail: String(localized: "Tokens: {name} {preset} {width}x{height} {date} {codec}\nExample: \(NamingTemplate.render(s.namingTemplate, .init(name: "Holiday", preset: "Smart HEVC", width: 1920, height: 1080, codec: "HEVC"))).mp4"),
-                            divider: false) {
-                    TextField("File name", text: $s.namingTemplate, prompt: Text(NamingTemplate.defaultTemplate))
-                        .labelsHidden()
-                        .frame(width: 230)
+                TextField("File name", text: $s.namingTemplate, prompt: Text(NamingTemplate.defaultTemplate))
+                    .onChange(of: s.namingTemplate) { model.queue.refreshAllSummaries() }
+                Text("You can use {name} {preset} {width}x{height} {date} {codec}. Example: \(NamingTemplate.render(s.namingTemplate, .init(name: "Holiday", preset: "Smart HEVC", width: 1920, height: 1080, codec: "HEVC"))).mp4")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                PresetPicker(target: .defaultPreset, title: "Starting format")
+            } header: {
+                Text("Format")
+            } footer: {
+                Text("What new files use until you choose another format.")
+            }
+            Section("When a Batch Finishes") {
+                Picker("Then", selection: $s.afterConversion) {
+                    Text("Do nothing").tag(AppSettings.AfterConversion.nothing)
+                    Text("Show in Finder").tag(AppSettings.AfterConversion.revealInFinder)
+                    Text("Quit Transcode").tag(AppSettings.AfterConversion.quit)
+                }
+                Toggle("Play a sound", isOn: $s.playSound)
+                Toggle(isOn: $s.keepAwakeWhileConverting) {
+                    Text("Keep my Mac awake while converting")
+                    Text("Your Mac goes back to its normal sleep schedule when the queue is done.")
                 }
             }
-            SettingsCard(title: "Format") {
-                SettingsRow(title: "Starting format", detail: String(localized: "What new files use until you pick another with FORMAT."), divider: false) {
-                    PresetPicker(target: .defaultPreset).labelsHidden()
-                }
-            }
-            SettingsCard(title: "When a batch finishes") {
-                SettingsRow(title: "Then") {
-                    DeckPicker("Then", selection: $s.afterConversion) {
-                        Text("Do nothing").tag(AppSettings.AfterConversion.nothing)
-                        Text("Show in Finder").tag(AppSettings.AfterConversion.revealInFinder)
-                        Text("Quit Transcode").tag(AppSettings.AfterConversion.quit)
-                    }
-                    .labelsHidden()
-                }
-                SettingsRow(title: "Play a sound") { RowToggle(isOn: $s.playSound, label: "Play a sound") }
-                SettingsRow(title: "Keep my Mac awake while converting",
-                            detail: String(localized: "Your Mac goes back to its normal sleep schedule when the queue is done."),
-                            divider: false) {
-                    RowToggle(isOn: $s.keepAwakeWhileConverting, label: "Keep my Mac awake while converting")
-                }
-            }
-            SettingsCard(title: "Menu bar") {
-                SettingsRow(title: "Quick-drop icon in the menu bar",
-                            detail: String(localized: "Drop files on it to convert them with your current format. Also opens Transcode at login."),
-                            divider: s.menuBarQuickDrop && LoginItem.requiresApproval) {
-                    RowToggle(isOn: Binding(get: { s.menuBarQuickDrop }, set: { on in
-                        s.menuBarQuickDrop = on
-                        LoginItem.set(on)
-                    }), label: "Quick-drop icon in the menu bar")
+            Section("Menu Bar") {
+                Toggle(isOn: Binding(get: { s.menuBarQuickDrop }, set: { on in
+                    s.menuBarQuickDrop = on
+                    LoginItem.set(on)
+                })) {
+                    Text("Quick-drop icon in the menu bar")
+                    Text("Drop files on it to convert them with your current format. Also opens Transcode when you log in.")
                 }
                 if s.menuBarQuickDrop && LoginItem.requiresApproval {
-                    SettingsRow(title: "macOS needs your OK", detail: String(localized: "Allow Transcode in Login Items & Extensions."), divider: false) {
+                    LabeledContent {
                         Button("Open Login Items") { LoginItem.openSettings() }
+                    } label: {
+                        Text("macOS needs your OK")
+                        Text("Allow Transcode in Login Items & Extensions.")
                     }
                 }
             }
@@ -310,36 +257,30 @@ private struct PerformanceSettings: View {
 
     var body: some View {
         @Bindable var s = model.settings
-        VStack(alignment: .leading, spacing: 0) {
-            SettingsCard(title: "Converting") {
-                SettingsRow(title: "Files at the same time",
-                            detail: String(localized: "Automatic matches the video encoders on \(model.capabilities?.chipName ?? "this Mac"). Images always run several at once.")) {
-                    DeckPicker("Files at the same time", selection: $s.concurrency) {
-                        ForEach(AppSettings.Concurrency.allCases) { c in
-                            Text(c == .auto ? "Automatic (\(model.capabilities?.recommendedVideoConcurrency ?? 1))" : c.label).tag(c)
-                        }
+        Form {
+            Section("Converting") {
+                Picker(selection: $s.concurrency) {
+                    ForEach(AppSettings.Concurrency.allCases) { c in
+                        Text(c == .auto ? "Automatic (\(model.capabilities?.recommendedVideoConcurrency ?? 1))" : c.label).tag(c)
                     }
-                    .labelsHidden()
-                    .onChange(of: s.concurrency) { model.queue.applyConcurrency() }
+                } label: {
+                    Text("Files at the same time")
+                    Text("Automatic matches the video encoders on \(model.capabilities?.chipName ?? "this Mac"). Images always run several at once.")
                 }
-                SettingsRow(title: "Allow software encoding",
-                            detail: String(localized: "Falls back to Apple's slower software encoders when the hardware refuses a setting. Never silently."),
-                            divider: false) {
-                    RowToggle(isOn: $s.allowSoftwareEncoding, label: "Allow software encoding")
-                        .onChange(of: s.allowSoftwareEncoding) { model.queue.refreshAllSummaries() }
+                .onChange(of: s.concurrency) { model.queue.applyConcurrency() }
+                Toggle(isOn: $s.allowSoftwareEncoding) {
+                    Text("Allow software encoding")
+                    Text("Uses Apple's slower software encoders when the hardware refuses a setting. Transcode always tells you when it does.")
                 }
+                .onChange(of: s.allowSoftwareEncoding) { model.queue.refreshAllSummaries() }
             }
-            SettingsCard(title: "Power and heat") {
-                SettingsRow(title: "Save power in Low Power Mode") {
-                    RowToggle(isOn: $s.efficientOnBattery, label: "Save power in Low Power Mode")
+            Section("Power and Heat") {
+                Toggle("Save power in Low Power Mode", isOn: $s.efficientOnBattery)
+                Toggle(isOn: $s.coolDownWhenHot) {
+                    Text("Run cooler when my Mac is hot")
+                    Text("When macOS reports serious heat, Transcode converts one file at a time and says so.")
                 }
-                SettingsRow(title: "Run cooler when my Mac is hot",
-                            detail: String(localized: "When macOS reports serious heat, Transcode converts one file at a time and says so.")) {
-                    RowToggle(isOn: $s.coolDownWhenHot, label: "Run cooler when my Mac is hot")
-                }
-                SettingsRow(title: "Right now", divider: false) {
-                    Text(stateText).font(Deck.display(24))
-                }
+                LabeledContent("Right now", value: stateText)
             }
         }
         .onChange(of: s.efficientOnBattery) { model.queue.apply(conditions: model.conditions) }
@@ -348,13 +289,13 @@ private struct PerformanceSettings: View {
 
     private var stateText: String {
         let t: String = switch model.conditions.thermal {
-        case .nominal: String(localized: "COOL")
-        case .fair: String(localized: "WARM")
-        case .serious: String(localized: "HOT")
-        case .critical: String(localized: "VERY HOT")
-        @unknown default: String(localized: "UNKNOWN")
+        case .nominal: String(localized: "Cool")
+        case .fair: String(localized: "Warm")
+        case .serious: String(localized: "Hot")
+        case .critical: String(localized: "Very hot")
+        @unknown default: String(localized: "Unknown")
         }
-        return model.conditions.lowPowerMode ? String(localized: "\(t) · LOW POWER") : t
+        return model.conditions.lowPowerMode ? String(localized: "\(t), Low Power Mode on") : t
     }
 }
 
@@ -364,36 +305,46 @@ private struct PresetSettings: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SettingsCard(title: "My presets") {
+        Form {
+            Section {
                 if model.presets.user.isEmpty {
-                    SettingsRow(title: "No presets of your own yet",
-                                detail: String(localized: "Edit a file with EDIT, then choose Save Settings as Preset from its right-click menu."),
-                                divider: false) { EmptyView() }
+                    Text("No presets of your own yet. Change a file's settings, then choose Save Settings as Preset from its right-click menu.")
+                        .foregroundStyle(.secondary)
                 }
-                ForEach(Array(model.presets.user.enumerated()), id: \.element.id) { i, p in
-                    SettingsRow(title: p.name, detail: p.summary.isEmpty ? nil : p.summary,
-                                divider: i < model.presets.user.count - 1) {
-                        HStack(spacing: 12) {
-                            PixelIcon(PixelIcons.preset(p))
-                            Button(role: .destructive) { model.presets.remove(p.id) } label: { PixelIcon("trash", size: 24) }
-                                .buttonStyle(.deckGhost)
-                                .deckHelp("Delete preset")
-                                .accessibilityLabel("Delete \(p.name)")
+                ForEach(model.presets.user) { p in
+                    LabeledContent {
+                        Button(role: .destructive) {
+                            model.alert = AppAlert(
+                                title: String(localized: "Delete “\(p.name)”?"),
+                                message: String(localized: "It's removed from your presets. Files you already converted aren't affected."),
+                                confirm: String(localized: "Delete"), cancel: String(localized: "Cancel"), destructive: true
+                            ) { model.presets.remove(p.id) }
+                        } label: {
+                            Image(systemName: "trash")
                         }
+                        .buttonStyle(.borderless)
+                        .help("Delete preset")
+                        .accessibilityLabel("Delete \(p.name)")
+                    } label: {
+                        Label { Text(p.name); if !p.summary.isEmpty { Text(p.summary) } } icon: { Image(systemName: PresetSymbols.preset(p)) }
                     }
                 }
+            } header: {
+                Text("My Presets")
             }
-            SettingsCard(title: "Share") {
-                SettingsRow(title: "Import presets", detail: String(localized: "Adds presets from a .transcodepreset file.")) {
+            Section {
+                LabeledContent {
                     Button("Import…") {
                         let panel = NSOpenPanel()
                         panel.allowedContentTypes = [.transcodePreset, .json]
                         panel.allowsMultipleSelection = true
                         if panel.runModal() == .OK { panel.urls.forEach { _ = try? model.presets.importFile($0) } }
                     }
+                } label: {
+                    Text("Import presets")
+                    Text("Adds presets from a .transcodepreset file.")
                 }
-                SettingsRow(title: "Export my presets", detail: String(localized: "Saves your own presets to one file you can share."), divider: false) {
+                LabeledContent {
                     Button("Export…") {
                         let panel = NSSavePanel()
                         panel.allowedContentTypes = [.transcodePreset]
@@ -403,12 +354,15 @@ private struct PresetSettings: View {
                         }
                     }
                     .disabled(model.presets.user.isEmpty)
+                } label: {
+                    Text("Export my presets")
+                    Text("Saves your own presets to one file you can share.")
                 }
+            } header: {
+                Text("Share")
+            } footer: {
+                Text("\(model.presets.available.count) presets work on this Mac; \(model.presets.all.count - model.presets.available.count) are hidden because it can't run them.")
             }
-            Text("\(model.presets.available.count) presets work on this Mac; \(model.presets.all.count - model.presets.available.count) are hidden because it can't run them.")
-                .font(.system(size: 11.5, design: .monospaced))
-                .foregroundStyle(Deck.inkSecondary)
-                .padding(.leading, 4)
         }
     }
 }
@@ -417,16 +371,14 @@ private struct PresetSettings: View {
 
 private struct NotificationSettings: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SettingsCard(title: "When a batch finishes") {
+        Form {
+            Section {
                 NotificationToggle()
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 13)
+            } header: {
+                Text("When a Batch Finishes")
+            } footer: {
+                Text("Transcode only asks for permission when you turn this on.")
             }
-            Text("Transcode never asks for notification permission on its own.")
-                .font(.system(size: 11.5, design: .monospaced))
-                .foregroundStyle(Deck.inkSecondary)
-                .padding(.leading, 4)
         }
     }
 }
@@ -441,37 +393,34 @@ private struct UpdateSettings: View {
 
     var body: some View {
         @Bindable var updater = model.updater
-        VStack(alignment: .leading, spacing: 0) {
-            SettingsCard(title: "Automatic updates") {
-                SettingsRow(title: "Check for updates automatically") {
-                    RowToggle(isOn: $auto, label: "Check for updates automatically")
-                        .onChange(of: auto) { _, v in model.updater.automaticallyChecks = v }
+        Form {
+            Section("Automatic Updates") {
+                Toggle("Check for updates automatically", isOn: $auto)
+                    .onChange(of: auto) { _, v in model.updater.automaticallyChecks = v }
+                Toggle(isOn: $download) {
+                    Text("Download updates automatically")
+                    Text("An update never interrupts a conversion. It installs when the queue is idle.")
                 }
-                SettingsRow(title: "Download updates automatically",
-                            detail: String(localized: "An update never interrupts a conversion; it installs when the queue is idle.")) {
-                    RowToggle(isOn: $download, label: "Download updates automatically")
-                        .onChange(of: download) { _, v in model.updater.automaticallyDownloads = v }
-                        .disabled(!auto)
+                .onChange(of: download) { _, v in model.updater.automaticallyDownloads = v }
+                .disabled(!auto)
+                Picker("How often", selection: $interval) {
+                    Text("Daily").tag(86_400.0)
+                    Text("Weekly").tag(604_800.0)
                 }
-                SettingsRow(title: "How often") {
-                    DeckPicker("How often", selection: $interval) {
-                        Text("Daily").tag(86_400.0)
-                        Text("Weekly").tag(604_800.0)
-                    }
-                    .labelsHidden()
-                    .onChange(of: interval) { _, v in model.updater.checkInterval = v }
-                    .disabled(!auto)
-                }
-                SettingsRow(title: "Get beta updates", detail: String(localized: "Try new versions before everyone else."), divider: false) {
-                    RowToggle(isOn: $updater.betaUpdates, label: "Get beta updates")
+                .onChange(of: interval) { _, v in model.updater.checkInterval = v }
+                .disabled(!auto)
+                Toggle(isOn: $updater.betaUpdates) {
+                    Text("Get beta updates")
+                    Text("Try new versions before everyone else.")
                 }
             }
-            SettingsCard(title: "Check now") {
-                SettingsRow(title: lastCheckTitle,
-                            detail: String(localized: "Updates are verified with an EdDSA signature before they install."),
-                            divider: false) {
+            Section {
+                LabeledContent {
                     Button("Check Now") { model.updater.checkForUpdates() }
                         .disabled(!model.updater.canCheckForUpdates)
+                } label: {
+                    Text(lastCheckTitle)
+                    Text("Updates are checked with a digital signature before they install.")
                 }
             }
         }
@@ -492,63 +441,66 @@ private struct UpdateSettings: View {
 
 private struct AdvancedSettings: View {
     @Environment(AppModel.self) private var model
-    @State private var confirmReset = false
 
     var body: some View {
         @Bindable var s = model.settings
-        VStack(alignment: .leading, spacing: 0) {
-            SettingsCard(title: "Logs") {
-                SettingsRow(title: "Log detail", detail: String(localized: "Verbose logs help when you report a problem.")) {
-                    DeckPicker("Log detail", selection: $s.logLevel) {
-                        Text("Normal").tag(AppSettings.LogLevel.normal)
-                        Text("Verbose").tag(AppSettings.LogLevel.verbose)
-                    }
-                    .labelsHidden()
+        Form {
+            Section("Logs") {
+                Picker(selection: $s.logLevel) {
+                    Text("Normal").tag(AppSettings.LogLevel.normal)
+                    Text("Verbose").tag(AppSettings.LogLevel.verbose)
+                } label: {
+                    Text("Log detail")
+                    Text("Verbose logs help when you report a problem.")
                 }
-                SettingsRow(title: "Log files", divider: false) {
+                LabeledContent("Log files") {
                     Button("Show in Finder") {
                         try? FileManager.default.createDirectory(at: TranscodeLog.logsDirectory, withIntermediateDirectories: true)
                         NSWorkspace.shared.open(TranscodeLog.logsDirectory)
                     }
                 }
             }
-            SettingsCard(title: "Folder access") {
+            Section("Folder Access") {
                 let folders = model.folders.rememberedFolders
-                SettingsRow(title: folders.isEmpty ? String(localized: "No folders yet") : String(localized: "\(folders.count) folders"),
-                            detail: folders.isEmpty
-                                ? String(localized: "Transcode hasn't been given access to any folders.")
-                                : folders.map { ($0.path as NSString).abbreviatingWithTildeInPath }.joined(separator: "\n"),
-                            divider: false) {
+                LabeledContent {
                     if !folders.isEmpty {
                         Button("Revoke All") { model.folders.forgetAll() }
                     }
+                } label: {
+                    Text(folders.isEmpty ? String(localized: "No folders yet") : String(localized: "\(folders.count) folders"))
+                    Text(folders.isEmpty
+                         ? String(localized: "Transcode hasn't been given access to any folders.")
+                         : folders.map { ($0.path as NSString).abbreviatingWithTildeInPath }.joined(separator: "\n"))
                 }
             }
-            SettingsCard(title: "Housekeeping") {
-                SettingsRow(title: "This Mac's capabilities", detail: String(localized: "Look again at which encoders this Mac has.")) {
-                    Button("Re-check") { model.loadCapabilities(forceRefresh: true) }
+            Section("Housekeeping") {
+                LabeledContent {
+                    Button("Check Again") { model.loadCapabilities(forceRefresh: true) }
+                } label: {
+                    Text("This Mac's capabilities")
+                    Text("Look again at which encoders this Mac has.")
                 }
-                SettingsRow(title: "Thumbnails") {
+                LabeledContent("Thumbnails") {
                     Button("Clear Cache") { Task { await ThumbnailService.shared.clear() } }
                 }
-                SettingsRow(title: "Welcome guide") {
+                LabeledContent("Welcome guide") {
                     Button("Show Again") { TranscodeOnboarding.show(model) }
                 }
-                SettingsRow(title: "Reset all settings", detail: String(localized: "Your presets and converted files are kept."), divider: false) {
-                    Button("Reset…", role: .destructive) { confirmReset = true }
+                LabeledContent {
+                    Button("Reset…", role: .destructive) {
+                        model.alert = AppAlert(
+                            title: String(localized: "Reset all settings?"),
+                            message: String(localized: "Your presets and converted files are kept. Some settings take effect after you reopen Transcode."),
+                            confirm: String(localized: "Reset"), cancel: String(localized: "Cancel"), destructive: true
+                        ) {
+                            model.settings.resetAll()
+                            model.folders.forgetAll()
+                        }
+                    }
+                } label: {
+                    Text("Reset all settings")
+                    Text("Your presets and converted files are kept.")
                 }
-            }
-        }
-        .onChange(of: confirmReset) { _, ask in
-            guard ask else { return }
-            confirmReset = false
-            model.deckAlert = DeckAlert(
-                title: String(localized: "RESET ALL SETTINGS?"),
-                message: String(localized: "Your presets and converted files are kept. Settings take effect after relaunch."),
-                confirm: String(localized: "RESET"), cancel: String(localized: "CANCEL"), destructive: true
-            ) {
-                model.settings.resetAll()
-                model.folders.forgetAll()
             }
         }
     }
@@ -558,33 +510,45 @@ private struct AdvancedSettings: View {
 
 private struct AboutSettings: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SettingsCard {
-                HStack(spacing: 18) {
-                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("TRANSCODE").font(Deck.display(26))
+        Form {
+            Section {
+                HStack(spacing: 16) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .frame(width: 64, height: 64)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Transcode").font(.title3.weight(.semibold))
                         Text("Version \(AppInfo.version)")
-                            .font(Deck.monoSmall)
-                            .foregroundStyle(Deck.inkSecondary)
+                            .foregroundStyle(.secondary)
                             .textSelection(.enabled)
                             .accessibilityIdentifier("about-version")
+                        Text(MaclovingAbout.copyright).font(.subheadline).foregroundStyle(.secondary)
                     }
                     Spacer()
                 }
-                .padding(16)
+                .padding(.vertical, 4)
             }
-            SettingsCard(title: "Privacy") {
-                SettingsRow(title: "Nothing leaves your Mac",
-                            detail: String(localized: "No analytics, no telemetry, no crash uploads. The only network traffic is the update check."),
-                            divider: false) { PixelIcon("check") }
+            Section("Privacy") {
+                Label {
+                    Text("Nothing leaves your Mac")
+                    Text("No analytics, no telemetry, no crash uploads. The only network traffic is the update check.")
+                } icon: {
+                    Image(systemName: "lock.shield").foregroundStyle(.green)
+                }
             }
-            SettingsCard(title: "Made with") {
-                SettingsRow(title: "Apple's media frameworks",
-                            detail: String(localized: "AVFoundation, VideoToolbox, Core Image, Metal and ImageIO."),
-                            divider: true) { PixelIcon("cpu") }
-                SettingsRow(title: "Credits", detail: String(localized: "Sparkle, the Handjet font and Pixelarticons."), divider: false) {
+            Section("Made With") {
+                Label {
+                    Text("Apple's media frameworks")
+                    Text("AVFoundation, VideoToolbox, Core Image, Metal and ImageIO.")
+                } icon: {
+                    Image(systemName: "cpu")
+                }
+                LabeledContent {
                     Button("Acknowledgements") { AcknowledgementsWindow.show() }
+                } label: {
+                    Text("Credits")
+                    Text("Sparkle and other open-source software.")
                 }
             }
         }
@@ -593,5 +557,6 @@ private struct AboutSettings: View {
 
 enum AppInfo {
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—" }
+    /// For Sparkle and tests only. Never shown anywhere.
     static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—" }
 }

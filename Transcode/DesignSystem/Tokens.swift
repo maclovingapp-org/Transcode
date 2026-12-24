@@ -1,8 +1,7 @@
-import AppKit
 import SwiftUI
 
-/// Spacing, radii and motion used everywhere. Colours are system colours plus the user's accent.
-/// Type uses four sizes: 11 pt (.subheadline), 13 pt (.body, .headline), 15 pt (.title3), 22 pt (.title).
+/// Spacing, radii and motion used everywhere. Colours come from `Studio`.
+/// Type uses four system sizes: 11 pt (.subheadline), 13 pt (.body, .headline), 15 pt (.title3), 22 pt (.title).
 enum Tokens {
     enum Spacing {
         static let xxs: CGFloat = 2
@@ -15,7 +14,7 @@ enum Tokens {
     }
 
     enum Radius {
-        static let card: CGFloat = 12
+        static let card: CGFloat = 8
         static let thumbnail: CGFloat = 8
         static let control: CGFloat = 8
         static let dropZone: CGFloat = 16
@@ -45,17 +44,13 @@ extension View {
 
     /// Technical readouts: tabular digits.
     func technical() -> some View {
-        font(.system(.subheadline, design: .monospaced)).monospacedDigit()
+        font(.subheadline.monospacedDigit())
     }
 }
 
 extension Color {
-    /// Card fill: the system's softest fill. A plain fill (no blur), so scrolling and hovering stay cheap.
-    static let cardFill = Color(nsColor: .quinaryLabelColor)
-    /// The chosen tab of a switch: white in light mode, a raised gray in dark mode.
-    static let segmentThumb = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor.white.withAlphaComponent(0.18) : .white
-    })
-    static let cardStroke = Color.primary.opacity(0.08)
-    static let cardStrokeHover = Color.primary.opacity(0.18)
+    /// A card or tile on a pane. Plain fills, so scrolling and hovering stay cheap.
+    static let cardFill = Studio.pane
+    static let cardStroke = Studio.hairline
+    static let cardStrokeHover = Color.white.opacity(0.22)
 }

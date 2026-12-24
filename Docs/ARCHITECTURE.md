@@ -6,7 +6,7 @@ Transcode is a sandboxed, arm64-only macOS 26+ SwiftUI app. It uses only Apple f
 Transcode.app (SwiftUI, MainActor by default)
  ├─ App/            scene graph, AppDelegate (Dock drop, Services, URL scheme), Sparkle
  ├─ Features/       Queue · Inspector · Presets · Preview · Onboarding · Settings · Compare · Capabilities
- ├─ DesignSystem/   tokens, cards, badges, progress ring, glass action cluster
+ ├─ DesignSystem/   tokens, cards, badges, progress ring, palette
  └─ Intents/        App Intents (Shortcuts)
         │
         ▼  (async events at ≤10 Hz)
@@ -70,9 +70,9 @@ macOS has no reader for these containers, but its decoders handle what's usually
 - On failure or cancel, the partial file is removed. Any stale partials left by a crash are removed when the job restarts at relaunch.
 - **Sandbox and "same folder as source".** Dropping a file grants access to that file only, not its folder. When Transcode can't write next to the original, it asks once with an Open panel pre-pointed at that folder ("Allow Transcode to save here"). It then remembers the folder with a security-scoped bookmark. This is user-intent access, not a system permission.
 
-## Liquid Glass usage
+## The studio look
 
-The main window is drawn directly, without a split view or system toolbar: one translucent window material (sidebar and margins) around a rounded container card that holds the top bar, the section and the inspector (`DesignSystem/WindowChrome.swift`). Glass is used for the navigation layer only: the top bar capsules, the selected sidebar row, the bottom floating action cluster (`GlassEffectContainer` + `glassEffectID` morphing between idle, running and finished states), the sidebar footer progress capsule, the update capsule, and drag-over highlighting of the drop zone. Content (job cards, inspector rows) uses flat system fills and semantic colours.
+The app is always dark (`NSApp.appearance` is set at launch). The main window is drawn directly, without a split view or system toolbar: a sidebar, a top bar, the screen and the inspector are flush charcoal panes with near-black lines between them (`DesignSystem/WindowChrome.swift`). Every colour comes from `DesignSystem/Studio.swift`. Type is the system font. Thumbnails are framed by kind of file: green video, blue audio, purple pictures (`KindFrame`). No glass or materials are used.
 
 ## Deviations from the spec (and why)
 

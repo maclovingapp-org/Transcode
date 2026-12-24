@@ -47,21 +47,21 @@ struct TimelineEditor: View {
             HStack {
                 Text(formatDuration(current.trimStart)).technical().foregroundStyle(.secondary)
                 Spacer()
-                Text(isEdited ? "Keeps \(formatDuration(keptDuration)) of \(formatDuration(duration))" : "Drag the red edges to trim")
-                    .font(.system(.subheadline, design: .monospaced))
+                Text(isEdited ? "Keeps \(formatDuration(keptDuration)) of \(formatDuration(duration))" : "Drag the yellow edges to trim")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Spacer()
                 Text(formatDuration(current.trimEnd)).technical().foregroundStyle(.secondary)
             }
             HStack {
-                Button(action: addSection) { Label { Text("Remove a Section") } icon: { PixelIcon("scissors", size: 12) } }
-                    .deckHelp("Adds a section to cut out. Drag it into place and drag its edges to size it.")
+                Button("Remove a Section", systemImage: "scissors", action: addSection)
+                    .help("Adds a section to cut out. Drag it into place and drag its edges to size it.")
                 Spacer()
                 if isEdited {
                     Button("Reset") { commit(DragState(trimStart: 0, trimEnd: duration, removed: [])) }
                 }
             }
-            
+            .controlSize(.small)
         }
         .task(id: item.id) { await loadThumbnails() }
     }
@@ -82,7 +82,7 @@ struct TimelineEditor: View {
             }
             // Kept selection outline + trim handles.
             RoundedRectangle(cornerRadius: 6)
-                .strokeBorder(Deck.red, lineWidth: 3)
+                .strokeBorder(Color.yellow, lineWidth: 3)
                 .frame(width: max(12, x(s.trimEnd) - x(s.trimStart)))
                 .offset(x: x(s.trimStart))
                 .allowsHitTesting(false)
@@ -103,7 +103,7 @@ struct TimelineEditor: View {
             if thumbnails.isEmpty {
                 Rectangle().fill(.quaternary)
                     .overlay {
-                        PixelIcon(item.kind == .audio ? "audio-waveform" : "video", size: 12)
+                        Image(systemName: item.kind == .audio ? "waveform" : "film")
                             .foregroundStyle(.secondary)
                     }
             } else {
@@ -130,12 +130,12 @@ struct TimelineEditor: View {
                     if s.removed.indices.contains(i) { s.removed.remove(at: i) }
                     commit(s)
                 } label: {
-                    PixelIcon("close", size: 12)
+                    Image(systemName: "xmark.circle.fill")
                         .symbolRenderingMode(.palette)
                         .foregroundStyle(.white, .red)
                 }
                 .buttonStyle(.plain)
-                .deckHelp("Keep this section")
+                .help("Keep this section")
             }
         }
         .frame(width: w, height: 52)
@@ -144,7 +144,7 @@ struct TimelineEditor: View {
 
     private func handle(_ h: Handle) -> some View {
         RoundedRectangle(cornerRadius: 3)
-            .fill(Deck.red)
+            .fill(Color.yellow)
             .frame(width: 12, height: 52)
             .overlay {
                 Capsule().fill(.black.opacity(0.45)).frame(width: 2, height: 18)

@@ -20,7 +20,10 @@ final class ByteSource {
     var remaining: Int64 { max(0, size - position) }
 
     func seek(to offset: Int64) { position = min(max(0, offset), size) }
-    func skip(_ count: Int64) { seek(to: position + count) }
+    func skip(_ count: Int64) {
+        let (to, overflow) = position.addingReportingOverflow(count)
+        seek(to: overflow ? size : to)
+    }
 
     /// Makes at least `count` bytes from `position` available in the buffer (fewer at end of file).
     private func fill(_ count: Int) throws {
@@ -48,6 +51,8 @@ final class ByteSource {
 
     func read(_ count: Int) throws -> Data {
         guard count > 0 else { return Data() }
+        // Sizes come from the file: never allocate for more than it can hold.
+        guard Int64(count) <= remaining else { throw ByteSourceError.endOfFile }
         if count > chunk {
             // Large payloads (big video frames) bypass the buffer.
             try handle.seek(toOffset: UInt64(position))
@@ -88,13 +93,13 @@ struct ByteCursor {
     }
 
     mutating func bytes(_ n: Int) -> Data? {
-        guard n >= 0, offset + n <= data.endIndex else { return nil }
+        guard n >= 0, n <= remaining else { return nil }
         defer { offset += n }
         return Data(data[offset..<(offset + n)])
     }
 
     mutating func uint(_ n: Int) -> UInt64? {
-        guard n >= 0, offset + n <= data.endIndex else { return nil }
+        guard n >= 0, n <= remaining else { return nil }
         var v: UInt64 = 0
         for i in 0..<n { v = v << 8 | UInt64(data[offset + i]) }
         offset += n
@@ -102,7 +107,7 @@ struct ByteCursor {
     }
 
     mutating func uintLE(_ n: Int) -> UInt64? {
-        guard n >= 0, offset + n <= data.endIndex else { return nil }
+        guard n >= 0, n <= remaining else { return nil }
         var v: UInt64 = 0
         for i in (0..<n).reversed() { v = v << 8 | UInt64(data[offset + i]) }
         offset += n

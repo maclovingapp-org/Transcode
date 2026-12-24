@@ -6,6 +6,7 @@ public final class JobControl: @unchecked Sendable {
     private var paused = false
     private var cancelled = false
     private var powerEfficient = false
+    private var cancelHandlers: [@Sendable () -> Void] = []
 
     public init() {}
 
@@ -34,7 +35,31 @@ public final class JobControl: @unchecked Sendable {
     }
 
     public func cancel() {
-        cond.lock(); cancelled = true; paused = false; cond.broadcast(); cond.unlock()
+        cond.lock()
+        cancelled = true
+        paused = false
+        let handlers = cancelHandlers
+        cancelHandlers = []
+        cond.broadcast()
+        cond.unlock()
+        handlers.forEach { $0() }
+    }
+
+    /// Calls `handler` once when the job is cancelled (right away if it already is).
+    func onCancel(_ handler: @escaping @Sendable () -> Void) {
+        cond.lock()
+        let now = cancelled
+        if !now { cancelHandlers.append(handler) }
+        cond.unlock()
+        if now { handler() }
+    }
+
+    /// Runs async work that stops when the job is cancelled.
+    func cancelling<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) async throws -> T {
+        try checkpoint()
+        let task = Task { try await work() }
+        onCancel { task.cancel() }
+        return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
     }
 
     /// Blocks the calling (pipeline) thread while paused. Throws if cancelled.

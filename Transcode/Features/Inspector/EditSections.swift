@@ -19,9 +19,9 @@ struct EditSection: View {
         if s.video.mode == .copy, s.edit.isIdentity, item.overrides.removedRanges == nil,
            item.overrides.trimStart != nil || item.overrides.trimEnd != nil {
             Toggle("Precise cut (re-encode edges)", isOn: editor.bindOverride(\.preciseTrim))
-                .deckHelp("Copying cuts on keyframes; precise re-encodes so the cut lands on the exact frame.")
+                .help("Copying cuts on keyframes; precise re-encodes so the cut lands on the exact frame.")
         }
-        DeckPicker("Speed", selection: editor.bind(\.edit.speed)) {
+        Picker("Speed", selection: editor.bind(\.edit.speed)) {
             Section("Slow motion") {
                 Text("0.25×").tag(0.25)
                 Text("0.5×").tag(0.5)
@@ -41,13 +41,13 @@ struct EditSection: View {
         }
         if s.edit.speed != 1 {
             Text(speedNote(s))
-                .font(.system(.subheadline, design: .monospaced))
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if s.edit.speed < 1, item.kind == .video, model.capabilities?.frameInterpolation == true {
             Toggle("Smooth slow motion", isOn: editor.bind(\.edit.smoothSlowMotion))
-                .deckHelp("Creates in-between frames with Apple's frame interpolation instead of repeating frames.")
+                .help("Creates in-between frames with Apple's frame interpolation instead of repeating frames.")
         }
         fadePicker("Fade in", \.edit.fadeIn)
         fadePicker("Fade out", \.edit.fadeOut)
@@ -67,7 +67,7 @@ struct EditSection: View {
     }
 
     private func fadePicker(_ label: LocalizedStringKey, _ kp: WritableKeyPath<EncodeSettings, Double>) -> some View {
-        DeckPicker(label, selection: editor.bind(kp)) {
+        Picker(label, selection: editor.bind(kp)) {
             Text("Off").tag(0.0)
             Text("½ second").tag(0.5)
             Text("1 second").tag(1.0)
@@ -90,27 +90,27 @@ struct EnhanceSection: View {
         let v = item.info?.primaryVideo
         PreviewPanel(item: item).id(item.id)
         if let scales = caps?.superResolutionScales, !scales.isEmpty, let v {
-            DeckPicker("AI upscale", selection: editor.bind(\.enhance.upscale)) {
+            Picker("AI upscale", selection: editor.bind(\.enhance.upscale)) {
                 Text("Off").tag(1)
                 ForEach(scales, id: \.self) { f in
                     Text("\(f)× · \(v.displayWidth * f)×\(v.displayHeight * f)").tag(f)
                 }
             }
-            .deckHelp("Apple's super-resolution adds real detail instead of blurring when making video bigger.")
+            .help("Apple's super-resolution adds real detail instead of blurring when making video bigger.")
         }
         if caps?.frameInterpolation == true, let v {
             let options = [60.0, 120.0].filter { $0 > v.nominalFrameRate + 1 }
             if !options.isEmpty {
-                DeckPicker("Smoother motion", selection: editor.bind(\.enhance.frameRateBoost)) {
+                Picker("Smoother motion", selection: editor.bind(\.enhance.frameRateBoost)) {
                     Text("Off").tag(0.0)
                     ForEach(options, id: \.self) { Text("\(Int($0)) fps").tag($0) }
                 }
-                .deckHelp("Apple's frame interpolation creates in-between frames for silky motion.")
+                .help("Apple's frame interpolation creates in-between frames for silky motion.")
             }
         }
         strength("Noise reduction", \.filters.denoise)
         strength("Sharpen", \.filters.sharpen)
-        DeckPicker("Deinterlace", selection: editor.bind(\.filters.deinterlace)) {
+        Picker("Deinterlace", selection: editor.bind(\.filters.deinterlace)) {
             Text("Off").tag(DeinterlaceMode.off)
             Text("When interlaced").tag(DeinterlaceMode.auto)
             Text("Always").tag(DeinterlaceMode.on)
@@ -119,7 +119,7 @@ struct EnhanceSection: View {
     }
 
     private func strength(_ label: LocalizedStringKey, _ kp: WritableKeyPath<EncodeSettings, FilterStrength>) -> some View {
-        DeckPicker(label, selection: editor.bind(kp)) {
+        Picker(label, selection: editor.bind(kp)) {
             Text("Off").tag(FilterStrength.off)
             Text("Light").tag(FilterStrength.light)
             Text("Medium").tag(FilterStrength.medium)
@@ -136,7 +136,7 @@ struct WatermarkSection: View {
 
     var body: some View {
         let w = editor.settings.watermark
-        DeckPicker("Watermark", selection: editor.bind(\.watermark.kind)) {
+        Picker("Watermark", selection: editor.bind(\.watermark.kind)) {
             Text("None").tag(WatermarkSettings.Kind.none)
             Text("Text").tag(WatermarkSettings.Kind.text)
             Text("Logo").tag(WatermarkSettings.Kind.image)
@@ -157,16 +157,16 @@ struct WatermarkSection: View {
             }
         }
         if w.kind != .none {
-            DeckPicker("Position", selection: editor.bind(\.watermark.position)) {
-                Text("↖").deckHelp("Top left").tag(WatermarkSettings.Position.topLeft)
-                Text("↗").deckHelp("Top right").tag(WatermarkSettings.Position.topRight)
-                Text("●").deckHelp("Centre").tag(WatermarkSettings.Position.center)
-                Text("↙").deckHelp("Bottom left").tag(WatermarkSettings.Position.bottomLeft)
-                Text("↘").deckHelp("Bottom right").tag(WatermarkSettings.Position.bottomRight)
+            Picker("Position", selection: editor.bind(\.watermark.position)) {
+                Image(systemName: "arrow.up.left").help("Top left").tag(WatermarkSettings.Position.topLeft)
+                Image(systemName: "arrow.up.right").help("Top right").tag(WatermarkSettings.Position.topRight)
+                Image(systemName: "circle.circle").help("Centre").tag(WatermarkSettings.Position.center)
+                Image(systemName: "arrow.down.left").help("Bottom left").tag(WatermarkSettings.Position.bottomLeft)
+                Image(systemName: "arrow.down.right").help("Bottom right").tag(WatermarkSettings.Position.bottomRight)
             }
-            .deckPickerStyle(.segmented)
-            LabeledContent("Size") { DeckFader(value: editor.bind(\.watermark.size), in: 0.06...0.5) }
-            LabeledContent("Opacity") { DeckFader(value: editor.bind(\.watermark.opacity), in: 0.15...1) }
+            .pickerStyle(.segmented)
+            LabeledContent("Size") { Slider(value: editor.bind(\.watermark.size), in: 0.06...0.5) }
+            LabeledContent("Opacity") { Slider(value: editor.bind(\.watermark.opacity), in: 0.15...1) }
         }
     }
 
@@ -238,7 +238,7 @@ struct SplitControls: View {
 
     var body: some View {
         let s = editor.settings.split
-        DeckPicker("Split into parts", selection: editor.bind(\.split.mode)) {
+        Picker("Split into parts", selection: editor.bind(\.split.mode)) {
             Text("Don't split").tag(SplitSettings.Mode.off)
             Text("Every few minutes").tag(SplitSettings.Mode.duration)
             Text("By file size").tag(SplitSettings.Mode.size)
@@ -296,7 +296,7 @@ struct ContactSheetSection: View {
 
     var body: some View {
         let s = editor.settings.contactSheet
-        DeckPicker("Grid", selection: Binding(
+        Picker("Grid", selection: Binding(
             get: { "\(s.columns)x\(s.rows)" },
             set: { tag in
                 let parts = tag.split(separator: "x").compactMap { Int($0) }
@@ -309,10 +309,10 @@ struct ContactSheetSection: View {
                 Text("\(p[0]) × \(p[1]) (\((Int(p[0]) ?? 0) * (Int(p[1]) ?? 0)) frames)").tag(tag)
             }
         }
-        DeckPicker("Width", selection: editor.bind(\.contactSheet.width)) {
+        Picker("Width", selection: editor.bind(\.contactSheet.width)) {
             ForEach([1200, 1600, 2400, 3200], id: \.self) { Text("\($0) px").tag($0) }
         }
-        DeckPicker("Format", selection: editor.bind(\.contactSheet.format)) {
+        Picker("Format", selection: editor.bind(\.contactSheet.format)) {
             ForEach(ContactSheet.formats, id: \.self) { Text($0.displayName).tag($0) }
         }
         Toggle("Timestamps on each frame", isOn: editor.bind(\.contactSheet.showTimestamps))

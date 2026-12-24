@@ -477,6 +477,9 @@ final class MovieTranscoder: @unchecked Sendable {
         }
         if plan.trimEnd != nil {
             writer.endSession(atSourceTime: CMTime(seconds: plan.trimEnd!, preferredTimescale: 600))
+        } else if speedChanged {
+            // Now and then the time stretcher hands back about 0.1 s of extra sound after the last frame.
+            writer.endSession(atSourceTime: sessionStart + CMTime(seconds: plan.outputDuration, preferredTimescale: 90_000))
         }
         throttle.report(force: true) {
             var p = self.currentProgress(total: total)

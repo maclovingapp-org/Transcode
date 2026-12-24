@@ -39,7 +39,7 @@ struct EditTests {
         let f = try await FixtureCache.shared.get()
         let r = try await run(f.h264_1080) { $0.edit.speed = 2 }
         let o = try await OutputProbe(r.outputURL)
-        #expect(abs(o.duration - 1) < 0.08)
+        #expect(abs(o.duration - 1) < 0.08, "\(o.duration)")
         #expect(abs(try await o.frameCount() - 30) <= 2)
         #expect(abs(try await audioDuration(r.outputURL) - 1) < 0.08)
     }

@@ -45,7 +45,7 @@ enum IntentRunner {
             if let url = file.fileURL, FileManager.default.isReadableFile(atPath: url.path) {
                 source = url
             } else {
-                source = work.appendingPathComponent(file.filename)
+                source = work.appendingPathComponent((file.filename as NSString).lastPathComponent)
                 try file.data.write(to: source)
             }
             let req = JobRequest(sources: [source], preset: preset, overrides: overrides, destination: OutputDestination(folder: work),

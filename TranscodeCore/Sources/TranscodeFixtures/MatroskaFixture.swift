@@ -16,6 +16,8 @@ public enum MatroskaFixture {
         /// Audio packets per laced block (1 = no lacing).
         public var lacing: Lacing = .none
         public var framesPerLace = 4
+        /// Leaves out sound after this time, in seconds.
+        public var audioUntil: Double?
         /// Video frames in BlockGroups (with ReferenceBlock on non-keyframes) instead of SimpleBlocks.
         public var blockGroups = false
         /// Re-encode the audio to Opus (decoded back to PCM by the reader).
@@ -115,6 +117,7 @@ public enum MatroskaFixture {
             }
         }
 
+        if let end = options.audioUntil { frames.removeAll { $0.track == 2 && $0.order > end } }
         // Lace consecutive audio packets together.
         if options.lacing != .none, !options.opus, let audioTrack = entries.count > 1 ? 2 : nil {
             let audio = frames.filter { $0.track == audioTrack }

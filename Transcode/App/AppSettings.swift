@@ -49,7 +49,8 @@ final class AppSettings {
     var menuBarQuickDrop: Bool { didSet { save(menuBarQuickDrop, "menuBarQuickDrop") } }
     var logLevel: LogLevel { didSet { save(logLevel.rawValue, "logLevel") } }
     var hasCompletedOnboarding: Bool { didSet { save(hasCompletedOnboarding, "hasCompletedOnboarding") } }
-    var inspectorVisible: Bool { didSet { save(inspectorVisible, "inspectorVisible") } }
+    /// The side panel (file details and per-file settings). Shown by default.
+    var inspectorVisible: Bool { didSet { save(inspectorVisible, "showsSidePanel") } }
     var gridLayout: Bool { didSet { save(gridLayout, "gridLayout") } }
     var qualityTier: QualityTier { didSet { save(qualityTier.rawValue, "qualityTier") } }
 
@@ -72,7 +73,7 @@ final class AppSettings {
         menuBarQuickDrop = defaults.bool(forKey: "menuBarQuickDrop")
         logLevel = LogLevel(rawValue: defaults.string(forKey: "logLevel") ?? "") ?? .normal
         hasCompletedOnboarding = defaults.bool(forKey: "hasCompletedOnboarding")
-        inspectorVisible = defaults.bool(forKey: "inspectorVisible")
+        inspectorVisible = defaults.object(forKey: "showsSidePanel") as? Bool ?? true
         gridLayout = defaults.object(forKey: "gridLayout") as? Bool ?? true
         qualityTier = QualityTier(rawValue: defaults.string(forKey: "qualityTier") ?? "") ?? .preset
     }

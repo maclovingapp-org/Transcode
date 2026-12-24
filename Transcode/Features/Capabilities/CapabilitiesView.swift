@@ -34,11 +34,12 @@ struct CapabilitiesView: View {
             }
         }
         .frame(width: 640, height: 640)
+        .studioSurface()
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("What can Transcode convert?").font(.system(.title, design: .monospaced).weight(.bold))
+            Text("What can Transcode convert?").font(.title.weight(.bold))
             Text("Transcode only uses the media engines built into macOS, so what it can do depends on your Mac. This is what \(model.capabilities?.chipName ?? "this Mac") supports.")
                 .foregroundStyle(.secondary)
         }
@@ -46,20 +47,20 @@ struct CapabilitiesView: View {
 
     private func card<C: View>(_ title: LocalizedStringKey, _ symbol: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s) {
-            Label { Text(title) } icon: { PixelIcon(PixelIcons.symbol(symbol)) }.font(.system(.headline, design: .monospaced))
+            Label(title, systemImage: symbol).font(.headline).symbolRenderingMode(.hierarchical)
             content()
         }
         .padding(Tokens.Spacing.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: .rect(cornerRadius: Tokens.Radius.card))
+        .background(Studio.well, in: .rect(cornerRadius: Tokens.Radius.card))
     }
 
     private func row(_ name: String, _ status: Status, _ note: String = "") -> some View {
         HStack {
-            PixelIcon(PixelIcons.symbol(status.symbol), size: 12).foregroundStyle(status.color).frame(width: 18)
+            Image(systemName: status.symbol).foregroundStyle(status.color).frame(width: 18)
             Text(name)
             Spacer()
-            Text(note.isEmpty ? status.label : note).foregroundStyle(.secondary).font(.system(.body, design: .monospaced))
+            Text(note.isEmpty ? status.label : note).foregroundStyle(.secondary).font(.body)
         }
         .accessibilityElement(children: .combine)
     }
@@ -75,8 +76,8 @@ struct CapabilitiesView: View {
         }
         var color: Color {
             switch self {
-            case .hardware: Deck.red
-            case .software, .yes: Deck.good
+            case .hardware: Studio.accent
+            case .software, .yes: .green
             case .no: .secondary
             }
         }
@@ -103,7 +104,7 @@ struct CapabilitiesView: View {
                            e?.hasHardware == true ? .hardware : (e != nil ? .software : .no), note)
             }
             Text("Transcode is tuned for \(caps.mediaEngineCount) video encoder\(caps.mediaEngineCount == 1 ? "" : "s") on this Mac.")
-                .font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(.secondary)
         }
     }
 
@@ -139,13 +140,13 @@ struct CapabilitiesView: View {
     private var limits: some View {
         card("Can't be opened", "nosign") {
             Text("WMV, RealMedia, VP8, Theora, Sorenson and VP6 (old Flash video), DTS, Dolby TrueHD, Speex, and picture subtitles (PGS, VobSub). macOS has no decoder for these, and Transcode doesn't bundle third-party codecs.")
-                .font(.system(.body, design: .monospaced))
+                .font(.body)
                 .fixedSize(horizontal: false, vertical: true)
             Text("MKV, WebM, Ogg (Opus, Vorbis, FLAC) and FLV open directly. Transcode rewraps them for macOS without re-encoding the video (H.264, HEVC, AV1, VP9), keeping text subtitles and chapters.")
-                .font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
+                .font(.body).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Outputs are MP4, MOV, M4V, MKV, M4A, M4B (audiobook), FLAC, Opus, CAF, WAV and AIFF for media, and ImageIO formats for pictures. WebM and MP3 can't be written: macOS has no VP8/VP9 or MP3 encoder.")
-                .font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
+                .font(.body).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -158,25 +159,27 @@ struct UnsupportedSheet: View {
 
     var body: some View {
         VStack(spacing: Tokens.Spacing.l) {
-            PixelIcon("images", size: 48)
+            Image(systemName: "film.stack")
+                .font(.system(size: 44))
+                .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(.secondary)
                 .overlay(alignment: .bottomTrailing) {
-                    PixelIcon("cancel", size: 24).foregroundStyle(Deck.red).background(Deck.body).offset(x: 8, y: 6)
+                    Image(systemName: "nosign").font(.title3).foregroundStyle(.orange).offset(x: 8, y: 6)
                 }
-            Text("“\(item.displayName)” can't be opened").font(.system(.title3, design: .monospaced).weight(.semibold)).multilineTextAlignment(.center)
+            Text("“\(item.displayName)” can't be opened").font(.title3.weight(.semibold)).multilineTextAlignment(.center)
             Text(item.info?.unsupportedReason?.message ?? String(localized: "macOS couldn't read this file."))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Remux to MP4 with ffmpeg (keeps quality):").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
+                Text("Remux to MP4 with ffmpeg (keeps quality):").font(.subheadline).foregroundStyle(.secondary)
                 Text("ffmpeg -i \"\(item.primaryURL.lastPathComponent)\" -c copy \"\(item.primaryURL.deletingPathExtension().lastPathComponent).mp4\"")
-                    .font(.system(.subheadline, design: .monospaced))
+                    .font(.subheadline)
                     .textSelection(.enabled)
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.quaternary, in: .rect(cornerRadius: 8))
-                Text("Remuxing only helps when the codecs inside are ones macOS can decode; VP8 or DTS need a full re-encode.").font(.system(.subheadline, design: .monospaced)).foregroundStyle(.tertiary)
+                    .background(Studio.well, in: .rect(cornerRadius: 6))
+                Text("Remuxing only helps when the codecs inside are ones macOS can decode; VP8 or DTS need a full re-encode.").font(.subheadline).foregroundStyle(.tertiary)
             }
             HStack {
                 Button("What can Transcode convert?") { dismiss(); model.showCapabilities = true }
@@ -187,6 +190,7 @@ struct UnsupportedSheet: View {
         }
         .padding(Tokens.Spacing.xl)
         .frame(width: 500)
+        .studioSurface()
     }
 }
 
@@ -200,14 +204,14 @@ struct QuickDropView: View {
         VStack(spacing: Tokens.Spacing.m) {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
-                .foregroundStyle(targeted ? Deck.red : .secondary.opacity(0.5))
+                .foregroundStyle(targeted ? Studio.accent : .secondary.opacity(0.5))
                 .frame(height: 110)
                 .overlay {
                     VStack(spacing: 6) {
-                        PixelIcon("download")
-                        Text("Drop to convert with \(model.queue.globalPreset?.name ?? "")").font(.system(.body, design: .monospaced))
+                        Image(systemName: "arrow.down.document").font(.title).symbolRenderingMode(.hierarchical)
+                        Text("Drop to convert with \(model.queue.globalPreset?.name ?? "")").font(.body)
                     }
-                    .foregroundStyle(targeted ? Deck.red : .secondary)
+                    .foregroundStyle(targeted ? Studio.accent : .secondary)
                 }
                 .onDrop(of: [.fileURL], isTargeted: $targeted) { providers in
                     loadURLs(providers) { urls in
@@ -218,10 +222,10 @@ struct QuickDropView: View {
                 }
             if model.queue.hasWork {
                 ProgressView(value: model.queue.overallProgress) {
-                    Text("Converting \(model.queue.activeItems.count)").font(.system(.subheadline, design: .monospaced))
+                    Text("Converting \(model.queue.activeItems.count)").font(.subheadline)
                 }
             } else if let s = model.queue.lastBatchSummary {
-                Label { Text(s) } icon: { PixelIcon("check", size: 12) }.font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
+                Label(s, systemImage: "checkmark.circle").font(.subheadline).foregroundStyle(.secondary)
             }
             HStack {
                 Button("Open Transcode") {
@@ -231,10 +235,11 @@ struct QuickDropView: View {
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
             }
-            
+            .controlSize(.small)
         }
         .padding()
         .frame(width: 280)
+        .studioSurface()
     }
 }
 
@@ -244,12 +249,6 @@ enum AcknowledgementsWindow {
         let text = """
         Transcode is built entirely on Apple frameworks: AVFoundation, VideoToolbox, Core Image, Metal, ImageIO, \
         AudioToolbox and SwiftUI.
-
-        Pixelarticons — Copyright (c) 2019 Gerrit Halfmann (https://github.com/halfmage/pixelarticons). MIT License; \
-        the licence ships inside the app as Pixelarticons-LICENSE.txt.
-
-        Handjet font — Copyright 2018 The Handjet Project Authors (https://github.com/rosettatype/Handjet/). Licensed \
-        under the SIL Open Font License, Version 1.1; the licence ships inside the app as Handjet-OFL.txt.
 
         Sparkle — https://sparkle-project.org
         Copyright (c) 2006-2013 Andy Matuschak.
@@ -275,19 +274,19 @@ enum AcknowledgementsWindow {
         OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
         Sparkle also includes ed25519 (zlib licence, Orson Peters) and portions of bsdiff (BSD licence, Colin Percival).
+        
         """
-        DeckAuxWindow.show(id: "acknowledgements", title: "Acknowledgements", size: CGSize(width: 560, height: 520)) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("ACKNOWLEDGEMENTS").font(Deck.display(44))
-                ScrollView {
-                    Text(text)
-                        .font(.system(size: 12, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(12)
-                .background(Deck.field, in: RoundedRectangle(cornerRadius: Deck.Size.radius, style: .continuous))
-            }
-        }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Acknowledgements")
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 460, height: 300))
+        let tv = NSTextView(frame: scroll.bounds)
+        tv.string = text
+        tv.isEditable = false
+        tv.font = .systemFont(ofSize: 11)
+        tv.autoresizingMask = [.width]
+        scroll.documentView = tv
+        scroll.hasVerticalScroller = true
+        alert.accessoryView = scroll
+        alert.runModal()
     }
 }

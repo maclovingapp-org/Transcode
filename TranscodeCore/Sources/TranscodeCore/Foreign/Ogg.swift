@@ -118,6 +118,7 @@ final class OggDemuxer: ForeignDemuxer {
         if !page.continued { s.partial = Data() }
         var offset = page.body.startIndex
         var current = s.partial
+        s.partial = Data() // the only reference, so appending doesn't copy what's there already
         for seg in page.segments {
             current.append(page.body[offset..<(offset + seg)])
             offset += seg
@@ -202,9 +203,9 @@ final class OggDemuxer: ForeignDemuxer {
     func nextPacket() throws -> ForeignPacket? {
         while ready.isEmpty {
             guard let page = try readPage() else { return nil }
-            guard let s = streams[page.serial], !s.finished, s.codec != .other else { continue }
+            guard let s = streams[page.serial], !s.finished, s.codec != .other, s.rate >= 1 else { continue }
             let done = packets(of: page, stream: s)
-            if !s.started, page.granule >= 0, !done.isEmpty {
+            if !s.started, page.granule >= 0, nanoseconds(page.granule, s) != nil, !done.isEmpty {
                 // Start offset: the page's end position minus what its packets contribute.
                 let known = done.map { durationOf($0, s) }
                 if known.allSatisfy({ $0 != nil }) {
@@ -214,15 +215,23 @@ final class OggDemuxer: ForeignDemuxer {
             }
             for p in done where !p.isEmpty {
                 let samples = durationOf(p, s)
-                let pts = s.position * 1_000_000_000 / Int64(s.rate)
-                ready.append(ForeignPacket(track: s.number, pts: pts, duration: samples.map { $0 * 1_000_000_000 / Int64(s.rate) },
+                guard let pts = nanoseconds(s.position, s) else { continue }
+                ready.append(ForeignPacket(track: s.number, pts: pts, duration: samples.flatMap { nanoseconds($0, s) },
                                            keyframe: true, frames: [p], continuous: s.codec == .vorbis))
                 if let samples { s.position += samples }
             }
-            if s.codec == .vorbis, page.granule > 0 { s.position = page.granule } // resync on page boundaries
+            if s.codec == .vorbis, page.granule > 0, nanoseconds(page.granule, s) != nil { s.position = page.granule } // resync on page boundaries
             if page.eos { s.finished = true }
         }
         return ready.removeFirst()
+    }
+
+    /// Samples as nanoseconds; nil for positions no real file has (damaged pages).
+    private func nanoseconds(_ samples: Int64, _ s: Stream) -> Int64? {
+        let ns = Double(samples) * 1e9 / s.rate
+        guard ns.magnitude <= Double(ForeignPacket.maxTime) else { return nil }
+        let rate = Int64(s.rate)
+        return samples / rate * 1_000_000_000 + samples % rate * 1_000_000_000 / rate
     }
 
     private func durationOf(_ p: Data, _ s: Stream) -> Int64? {
@@ -236,13 +245,13 @@ final class OggDemuxer: ForeignDemuxer {
     // MARK: - Helpers
 
     private func lastGranuleDuration() -> Double? {
-        guard let audio = streams.values.first(where: { $0.codec != .other }) else { return nil }
+        guard let audio = streams.values.first(where: { $0.codec != .other && $0.rate >= 1 }) else { return nil }
         let save = src.position
         defer { src.seek(to: save) }
         src.seek(to: max(0, src.size - 256 << 10))
         var last: Int64?
         while let page = try? readPage() {
-            if page.serial == audio.serial, page.granule > 0 { last = page.granule }
+            if page.serial == audio.serial, page.granule > 0, nanoseconds(page.granule, audio) != nil { last = page.granule }
         }
         guard let last else { return nil }
         let preSkip = audio.codec == .opus ? audio.preSkip : 0

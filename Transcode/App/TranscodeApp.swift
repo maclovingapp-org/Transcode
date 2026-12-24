@@ -10,10 +10,6 @@ struct TranscodeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel.shared
 
-    init() {
-        Deck.registerFonts()
-    }
-
     var body: some Scene {
         Window("Transcode", id: "main") {
             MainWindow()
@@ -21,7 +17,7 @@ struct TranscodeApp: App {
                 .onOpenURL { model.handle(url: $0) }
         }
         .windowResizability(.contentSize)
-        .defaultLaunchBehavior(.presented)
+        .defaultLaunchBehavior(AppModel.isUnitTesting ? .suppressed : .presented)
         .windowStyle(.hiddenTitleBar)
         .commands {
             MaclovingAboutCommand()
@@ -31,7 +27,7 @@ struct TranscodeApp: App {
         Window("What can Transcode convert?", id: "capabilities") {
             CapabilitiesView()
                 .environment(model)
-                .deckWindow()
+                .containerBackground(Studio.pane, for: .window)
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)
@@ -40,15 +36,12 @@ struct TranscodeApp: App {
         MenuBarExtra("Transcode", image: "MenuBarIcon", isInserted: menuBarBinding) {
             QuickDropView()
                 .environment(model)
-                .background(Deck.body)
-                .foregroundStyle(Deck.ink)
-                .deckControls()
         }
         .menuBarExtraStyle(.window)
     }
 
     private var menuBarBinding: Binding<Bool> {
-        Binding(get: { model.settings.menuBarQuickDrop }, set: { model.settings.menuBarQuickDrop = $0 })
+        Binding(get: { model.settings.menuBarQuickDrop && !AppModel.isUnitTesting }, set: { model.settings.menuBarQuickDrop = $0 })
     }
 }
 
@@ -59,8 +52,7 @@ struct TranscodeCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
-        // Settings opens in the deck's own flat window (the system Settings scene added a white title bar and
-        // hid the close key).
+        // Settings opens in its own window with a category sidebar and search.
         CommandGroup(replacing: .appSettings) {
             Button("Settings…") { SettingsView.show(model) }
                 .keyboardShortcut(",")
@@ -126,8 +118,17 @@ struct TranscodeCommands: Commands {
         // The sidebar is always visible.
         CommandGroup(replacing: .sidebar) {}
         CommandGroup(after: .sidebar) {
-            Toggle("Edit This File", isOn:Binding(get: { model.settings.inspectorVisible }, set: { model.settings.inspectorVisible = $0 }))
+            Button("Queue") { model.sidebarSelection = .queue }
+                .keyboardShortcut("1", modifiers: [.command])
+            Button("Finished") { model.sidebarSelection = .completed }
+                .keyboardShortcut("2", modifiers: [.command])
+            Button("Presets") { model.sidebarSelection = .presets }
+                .keyboardShortcut("3", modifiers: [.command])
+            Divider()
+            Toggle("Show Side Panel", isOn: Binding(get: { model.settings.inspectorVisible }, set: { model.settings.inspectorVisible = $0 }))
                 .keyboardShortcut("i", modifiers: [.command])
+            Button("Edit Selected File") { model.editSelectedFile() }
+                .keyboardShortcut("e", modifiers: [.command])
             Button("Choose Format…") {
                 model.sidebarSelection = .queue
                 model.showFormatSheet = true

@@ -30,6 +30,8 @@ enum ForeignCodecs {
     static func needsFirstFrame(_ codecID: String) -> Bool { codecID == "V_VP9" }
 
     static func video(_ t: ForeignTrack, firstFrame: Data?) -> Result<Video, Unsupported> {
+        // Beyond what any decoder takes, and small enough that the arithmetic below can't overflow.
+        guard t.width <= 65536, t.height <= 65536 else { return .failure(.init("video with an impossible frame size")) }
         var atoms: [String: Data] = [:]
         let codec: CMVideoCodecType
         var reorders = false
@@ -186,9 +188,9 @@ enum ForeignCodecs {
             chroma = 3
         }
         let c = t.colour
-        let primaries = UInt8(c?.primaries ?? (colorSpace == 2 ? 1 : 1))
-        let transfer = UInt8(c?.transfer ?? 1)
-        let matrix = UInt8(c?.matrix ?? 1)
+        let primaries = UInt8(clamping: c?.primaries ?? 1)
+        let transfer = UInt8(clamping: c?.transfer ?? 1)
+        let matrix = UInt8(clamping: c?.matrix ?? 1)
         if let range = c?.range, range == 2 { fullRange = 1 }
         let pixels = t.width * t.height
         let level: UInt8 = switch pixels {
@@ -231,6 +233,7 @@ enum ForeignCodecs {
 
     static func audio(_ t: ForeignTrack) -> Result<Audio, Unsupported> {
         let rate = t.sampleRate > 0 ? t.sampleRate : 48000
+        guard rate >= 100, rate <= 1_536_000, t.channels <= 255 else { return .failure(.init("audio with an impossible format")) }
         let ch = UInt32(max(1, t.channels))
         func compressed(_ id: AudioFormatID, frames: UInt32) -> AudioStreamBasicDescription {
             AudioStreamBasicDescription(mSampleRate: rate, mFormatID: id, mFormatFlags: 0, mBytesPerPacket: 0, mFramesPerPacket: frames,
@@ -257,7 +260,7 @@ enum ForeignCodecs {
             return .success(Audio(asbd: compressed(fmt, frames: frames), cookie: nil, layout: nil, passthrough: false,
                                   framesPerPacket: frames, name: id.hasSuffix("3") ? "MP3" : "MPEG audio"))
         case "A_ALAC":
-            guard let cp = t.codecPrivate else { return .failure(.init("ALAC audio without configuration")) }
+            guard let cp = t.codecPrivate, !cp.isEmpty else { return .failure(.init("ALAC audio without configuration")) }
             var asbd = compressed(kAudioFormatAppleLossless, frames: 4096)
             fillFormatInfo(&asbd, cookie: cp)
             return .success(Audio(asbd: asbd, cookie: cp, layout: nil, passthrough: false,
@@ -268,11 +271,11 @@ enum ForeignCodecs {
             asbd.mSampleRate = 48000
             return .success(Audio(asbd: asbd, cookie: head, layout: nil, passthrough: false, framesPerPacket: 0, name: "Opus"))
         case "A_VORBIS":
-            guard let cp = t.codecPrivate else { return .failure(.init("Vorbis audio without configuration")) }
+            guard let cp = t.codecPrivate, !cp.isEmpty else { return .failure(.init("Vorbis audio without configuration")) }
             let asbd = compressed(AudioFormatID(0x766F_7262), frames: 0) // 'vorb'
             return .success(Audio(asbd: asbd, cookie: cp, layout: nil, passthrough: false, framesPerPacket: 0, name: "Vorbis"))
         case "A_FLAC":
-            guard let cp = t.codecPrivate else { return .failure(.init("FLAC audio without configuration")) }
+            guard let cp = t.codecPrivate, cp.count > 4 else { return .failure(.init("FLAC audio without configuration")) }
             var asbd = compressed(kAudioFormatFLAC, frames: 0)
             let cookie = flacCookie(cp)
             fillFormatInfo(&asbd, cookie: cookie)
@@ -284,6 +287,7 @@ enum ForeignCodecs {
             return .success(Audio(asbd: asbd, cookie: nil, layout: nil, passthrough: false, framesPerPacket: 1, name: "G.711"))
         case "A_PCM/INT/LIT", "A_PCM/INT/BIG", "A_PCM/FLOAT/IEEE":
             let bits = UInt32(t.bitDepth ?? 16)
+            guard (1...64).contains(bits) else { return .failure(.init("PCM audio with an impossible bit depth")) }
             var flags: AudioFormatFlags = kAudioFormatFlagIsPacked
             if id == "A_PCM/FLOAT/IEEE" { flags |= kAudioFormatFlagIsFloat } else if bits > 8 { flags |= kAudioFormatFlagIsSignedInteger }
             if id == "A_PCM/INT/BIG" { flags |= kAudioFormatFlagIsBigEndian }
@@ -312,7 +316,7 @@ enum ForeignCodecs {
         let status = cookie.withUnsafeBytes { raw in
             AudioFormatGetProperty(kAudioFormatProperty_FormatInfo, UInt32(raw.count), raw.baseAddress, &size, &filled)
         }
-        if status == noErr, filled.mSampleRate > 0, filled.mChannelsPerFrame > 0 { asbd = filled }
+        if status == noErr, filled.mSampleRate > 0, filled.mSampleRate <= 1_536_000, filled.mChannelsPerFrame > 0 { asbd = filled }
     }
 
     /// Matroska/Ogg FLAC config is "fLaC" + metadata blocks. AudioToolbox wants an MP4 `dfLa` box (size, type,

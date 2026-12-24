@@ -17,12 +17,11 @@ final class TranscodeUITests: XCTestCase {
         return candidates.map { URL(fileURLWithPath: $0) }.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    private func launch(_ extra: [String] = [], dark: Bool = false, onboarding: Bool = false) -> XCUIApplication {
+    private func launch(_ extra: [String] = [], onboarding: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-resetState", "-ApplePersistenceIgnoreState", "YES"] + extra
         if !onboarding { app.launchArguments += ["-skipOnboarding", "YES"] }
-        app.launchArguments += ["-AppleInterfaceStyle", dark ? "Dark" : "Light"]
         app.launch()
         return app
     }
@@ -39,22 +38,18 @@ final class TranscodeUITests: XCTestCase {
         try? shot.pngRepresentation.write(to: Self.screenshotDir.appendingPathComponent("\(name).png"))
     }
 
-    func testEmptyStateLightAndDark() {
-        var app = launch()
+    func testEmptyState() {
+        let app = launch()
         XCTAssertTrue(app.buttons["choose-files"].waitForExistence(timeout: 10))
-        snap(app, "01-empty-light")
-        app.terminate()
-        app = launch(dark: true)
-        XCTAssertTrue(app.buttons["choose-files"].waitForExistence(timeout: 10))
-        snap(app, "02-empty-dark")
+        snap(app, "01-empty")
     }
 
     func testOnboardingFlow() {
         let app = launch(onboarding: true)
         let welcome = app.windows["Welcome to Transcode"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10))
-        // Three pages: Return twice reaches the last one.
-        for _ in 0..<2 {
+        // Four pages: Return three times reaches the last one.
+        for _ in 0..<3 {
             welcome.typeKey(.return, modifierFlags: [])
             sleep(1)
         }
@@ -106,15 +101,15 @@ final class TranscodeUITests: XCTestCase {
     func testDarkQueueAndUnsupported() throws {
         let fixture = try XCTUnwrap(Self.fixture)
         let mkv = fixture.deletingLastPathComponent().appendingPathComponent("unsupported.wmv")
-        let app = launch(dark: true)
+        let app = launch()
         XCTAssertTrue(app.buttons["choose-files"].waitForExistence(timeout: 10))
         app.buttons["choose-files"].click()
         choose(fixture, in: app)
         XCTAssertTrue(app.descendants(matching: .any)["job-card"].firstMatch.waitForExistence(timeout: 10))
         sleep(2)
-        snap(app, "12-queue-dark")
+        snap(app, "12-queue")
         if FileManager.default.fileExists(atPath: mkv.path) {
-            app.buttons["add-files"].click()
+            app.buttons["sidebar-add-files"].click()
             choose(mkv, in: app)
             // SwiftUI text can expose its words as the label or the value.
             XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Windows Media' OR value CONTAINS 'Windows Media'"))
